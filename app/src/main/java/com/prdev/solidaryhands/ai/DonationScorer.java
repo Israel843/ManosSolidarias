@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import android.os.Handler;
 import android.os.Looper;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -82,33 +83,65 @@ public class DonationScorer {
         float brilloMedio = fotos.isEmpty() ? 0f : sumaBrillo / fotos.size();
         r.detalleCalidad = describirCalidad(r.calidadFotos, minNitidez, brilloMedio);
 
-        // ---------- 2) Red neuronal ----------
+        // ---------- 2) Red neuronal (V1 + V2) ----------
         String categoriaRed = mapearCategoria(categoriaDeclarada);
         r.categoriaReconocible = categoriaRed != null;
 
-        Map<String, Float> probPorClase = new LinkedHashMap<>();
-        float probCategoriaAcum = 0f;
+        Map<String, Float> probPorClase = new LinkedHashMap<>();          // etiqueta -> prob
+        Map<String, String> categoriaPorEtiqueta = new HashMap<>();       // etiqueta -> categoria
+        float recoAcum = 0f;
         float pesoAcum = 0f;
         boolean usoTflite = tflite.isAvailable();
-        r.motor = usoTflite ? "Red Neuronal TFLite" : "Respaldo ML Kit";
+        r.motor = usoTflite ? "Red Neuronal V1 + V2" : "Respaldo ML Kit";
 
         for (int i = 0; i < fotos.size(); i++) {
             float peso = PESOS_FOTO[Math.min(i, PESOS_FOTO.length - 1)];
-            List<PredictionResult.Candidate> cands = usoTflite
-                    ? tflite.classifyTopK(fotos.get(i), 12)
-                    : mlKit.classifySync(fotos.get(i));
+            Bitmap foto = fotos.get(i);
+            float reco;
 
-            float masaCategoria = 0f;
-            for (PredictionResult.Candidate c : cands) {
-                Float prev = probPorClase.get(c.key);
-                probPorClase.put(c.key, (prev == null ? 0f : prev) + c.confidence * peso);
-                if (categoriaRed != null && categoriaRed.equals(c.category)) {
-                    masaCategoria += c.confidence;
+            if (usoTflite) {
+                List<PredictionResult.Candidate> v1 = tflite.classifyTopK(foto, 12);
+                List<PredictionResult.Candidate> v2 = tflite.classifyGeneral(foto, 1000);
+
+                float m1 = 0f, m2 = 0f;
+                for (PredictionResult.Candidate c : v1) {
+                    probPorClase.merge(c.label, c.confidence * peso, Float::sum);
+                    categoriaPorEtiqueta.put(c.label, c.category);
+                    if (categoriaRed != null && categoriaRed.equals(c.category)) m1 += c.confidence;
                 }
+                for (PredictionResult.Candidate c : v2) {
+                    if (c.confidence >= 0.02f) {
+                        probPorClase.merge(c.label, c.confidence * peso, Float::sum);
+                        categoriaPorEtiqueta.put(c.label, c.category);
+                    }
+                    if (categoriaRed != null && categoriaRed.equals(c.category)) m2 += c.confidence;
+                }
+
+                // Se queda con el mejor de los dos modelos
+                reco = Math.max(Math.min(1f, m1 / 0.70f), Math.min(1f, m2 / 0.45f));
+
+                // Veto: si el V2 esta seguro de que es OTRA cosa, se castiga
+                if (!v2.isEmpty() && categoriaRed != null
+                        && v2.get(0).confidence >= 0.5f
+                        && !categoriaRed.equals(v2.get(0).category)
+                        && !"Objetos Varios".equals(v2.get(0).category)) {
+                    reco *= 0.4f;
+                }
+            } else {
+                // Respaldo ML Kit (igual que antes)
+                float masa = 0f;
+                for (PredictionResult.Candidate c : mlKit.classifySync(foto)) {
+                    probPorClase.merge(c.label, c.confidence * peso, Float::sum);
+                    categoriaPorEtiqueta.put(c.label, c.category);
+                    if (categoriaRed != null && categoriaRed.equals(c.category)) masa += c.confidence;
+                }
+                reco = Math.min(1f, masa / 0.70f);
             }
-            probCategoriaAcum += masaCategoria * peso;
+
+            recoAcum += reco * peso;
             pesoAcum += peso;
         }
+        float recoMedia = pesoAcum > 0 ? recoAcum / pesoAcum : 0f;
 
         // Mejor objeto detectado (promedio ponderado entre fotos)
         String mejorClave = null;
@@ -121,16 +154,18 @@ public class DonationScorer {
             }
         }
         if (mejorClave != null) {
-            CatalogConfig.CatalogItem item = CatalogConfig.getByKey(mejorClave);
-            r.objetoDetectado = item.displayName;
-            r.confianzaObjeto = mejorProb;
-            r.coincideCategoria = categoriaRed != null && categoriaRed.equals(item.category);
+            r.objetoDetectado = mejorClave;
+            r.confianzaObjeto = Math.min(1f, mejorProb);
+            r.coincideCategoria = categoriaRed != null
+                    && categoriaRed.equals(categoriaPorEtiqueta.get(mejorClave));
         }
+        r.colorDetectado = fotos.isEmpty() ? ""
+                : ColorExtractor.extractDominantColorName(fotos.get(0));
 
         // ---------- 3) Puntuación del objeto ----------
         float condicion = puntajeCondicion(condicionDeclarada);
         if (r.categoriaReconocible) {
-            float masaMedia = pesoAcum > 0 ? probCategoriaAcum / pesoAcum : 0f;
+            float masaMedia = recoMedia * 0.70f;
             float reconocimiento = Math.min(1f, masaMedia / 0.70f) * 10f;
             r.puntuacionObjeto = 0.65f * reconocimiento + 0.35f * condicion;
             r.detalleObjeto = describirObjeto(r, masaMedia, categoriaDeclarada);
@@ -206,6 +241,8 @@ public class DonationScorer {
                 return "Educación";
             case "Juguetes":
                 return "Recreación";
+            case "Tecnología":
+                return "Tecnología";
             default:
                 return null;
         }

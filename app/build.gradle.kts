@@ -57,6 +57,7 @@ dependencies {
 
     // Miniaturas de los videos de YouTube
     implementation(libs.glide)
+    implementation(libs.palette)
 
     // Cámara dentro de la aplicación (CameraX)
     implementation(libs.camera.core)

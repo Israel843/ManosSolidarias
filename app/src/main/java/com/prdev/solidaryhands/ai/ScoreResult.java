@@ -29,6 +29,9 @@ public class ScoreResult {
     /** Motor usado: "Red Neuronal TFLite" o "Respaldo ML Kit". */
     public String motor = "";
 
+    /** Color dominante detectado en la primera foto (ej. "Azul"). */
+    public String colorDetectado = "";
+
     public long tiempoMs;
 
     /** 2 = Aprobado, 1 = Requiere revisión, 0 = No aprobado. */

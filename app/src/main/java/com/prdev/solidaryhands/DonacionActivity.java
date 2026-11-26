@@ -176,6 +176,7 @@ public class DonacionActivity extends Activity {
                 "Alimentos",
                 "Muebles",
                 "Electrodomésticos",
+                "Tecnología",
                 "Material escolar",
                 "Juguetes",
                 "Higiene y limpieza",
@@ -798,6 +799,9 @@ public class DonacionActivity extends Activity {
                     + formatoPuntaje(ultimoResultado.puntuacionFinal) + "/10";
             if (!ultimoResultado.objetoDetectado.isEmpty()) {
                 descripcionFinal += " · Detectado: " + ultimoResultado.objetoDetectado;
+            }
+            if (!ultimoResultado.colorDetectado.isEmpty()) {
+                descripcionFinal += " · Color: " + ultimoResultado.colorDetectado;
             }
             descripcionFinal += "]";
         }
