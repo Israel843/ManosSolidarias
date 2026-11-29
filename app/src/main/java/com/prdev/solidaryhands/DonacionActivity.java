@@ -6,30 +6,27 @@ import android.content.Context;
 import android.os.Bundle;
 import android.content.Intent;
 import android.net.Uri;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.*;
 import android.graphics.Bitmap;
-import android.graphics.Color;
 
+import com.bumptech.glide.Glide;
 import com.prdev.solidaryhands.ai.DonationScorer;
 import com.prdev.solidaryhands.ai.ScoreResult;
 import com.prdev.solidaryhands.models.EstadoDonacion;
 import com.prdev.solidaryhands.models.DonacionSupabase;
 import com.prdev.solidaryhands.models.Fundacion;
-import com.prdev.solidaryhands.models.Necesidad;
 import com.prdev.solidaryhands.network.SessionManager;
 import com.prdev.solidaryhands.network.SupabaseClient;
+import com.prdev.solidaryhands.util.FotosDonacion;
 import com.prdev.solidaryhands.util.ImagenUtil;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -38,14 +35,6 @@ import retrofit2.Response;
 @SuppressWarnings({"unchecked", "deprecation"})
 public class DonacionActivity extends Activity {
 
-    // CONTENEDOR PRINCIPAL
-    private FrameLayout contenedorPasos;
-    private TextView txtNumeroPaso;
-    private View progreso;
-
-    private int pasoActual = 1;
-
-    // PASO 1
     private EditText edtTipoObjeto;
     private EditText edtDescripcion;
     private EditText edtCantidad;
@@ -53,11 +42,10 @@ public class DonacionActivity extends Activity {
     private Spinner spnCategoria;
     private Spinner spnUnidad;
     private Spinner spnCondicion;
-    private Spinner spnEntrega;
-    private Spinner spnFundacion;
-    private TextView txtCoincidenciaFundacion;
-    private final List<Necesidad> necesidadesActivas = new ArrayList<>();
-    private final List<Fundacion> fundacionesDisponibles = new ArrayList<>();
+    private RadioGroup listaEntrega;
+    private RadioGroup listaFundaciones;
+    private boolean enDestino;
+    private boolean cargandoFundaciones;
     private long fundacionId = -1L;
     private long necesidadId = -1L;
 
@@ -70,23 +58,11 @@ public class DonacionActivity extends Activity {
     private ImageView[] imagenes = new ImageView[4];
     private Uri[] fotos = new Uri[4];
 
-    // PASO 3
-    private TextView txtCalidad;
-    private TextView txtEstadoObjeto;
-    private TextView txtResultado;
-    private TextView txtMensajeResultado;
-    private TextView txtEstadoAnalisis;
-
-    private TextView txtDetalleCalidad;
-    private TextView txtDetalleObjeto;
-
-    private ProgressBar progresoAnalisis;
-    private ProgressBar barraCalidad;
-    private ProgressBar barraEstadoObjeto;
-
-    private Button btnContinuar3;
-
-    private boolean analisisAceptado = false;
+    private TextView resumen, detalles;
+    private Button verDetalles, analizar, enviar, enviarDestino;
+    private boolean fotosAnalizadas;
+    private String tipoIA, descripcionIA, categoriaIA;
+    private boolean enviando;
 
     // RED NEURONAL (TFLite) + PUNTUACION
     private DonationScorer scorer;
@@ -104,13 +80,9 @@ public class DonacionActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         setContentView(R.layout.activity_donacion);
-        UiInsets.aplicar(this, R.id.donacionHeader, R.id.contenedorPasos, true, true);
+        UiInsets.aplicar(this, R.id.donacionHeader, R.id.donacionFooter, true, true);
 
-        contenedorPasos = findViewById(R.id.contenedorPasos);
-        txtNumeroPaso = findViewById(R.id.txtNumeroPaso);
-        progreso = findViewById(R.id.progreso);
-
-        findViewById(R.id.btnVolver).setOnClickListener(v -> finish());
+        findViewById(R.id.btnVolver).setOnClickListener(v -> onBackPressed());
 
         categoria = getIntent().getStringExtra("categoriaSugerida");
         fundacion = getIntent().getStringExtra("fundacionSugerida");
@@ -119,7 +91,107 @@ public class DonacionActivity extends Activity {
 
         scorer = new DonationScorer(this);
 
-        mostrarPaso1();
+        if (savedInstanceState != null) {
+            for (int i = 0; i < fotos.length; i++) fotos[i] = savedInstanceState.getParcelable("foto" + i);
+            fotosAnalizadas = savedInstanceState.getBoolean("analizadas");
+            tipoIA = savedInstanceState.getString("tipoIA");
+            descripcionIA = savedInstanceState.getString("descripcionIA");
+            categoriaIA = savedInstanceState.getString("categoriaIA");
+            ultimoResultado = (ScoreResult) savedInstanceState.getSerializable("evaluacion");
+            fundacionId = savedInstanceState.getLong("fundacionId", fundacionId);
+            necesidadId = savedInstanceState.getLong("necesidadId", necesidadId);
+            fundacion = savedInstanceState.getString("fundacion", fundacion);
+        }
+        configurarFormulario();
+        if (savedInstanceState != null) {
+            listaEntrega.check(savedInstanceState.getInt("opcionEntrega", View.NO_ID));
+        }
+        configurarFotos();
+        resumen = findViewById(R.id.resumenIA);
+        detalles = findViewById(R.id.detallesIA);
+        verDetalles = findViewById(R.id.verDetallesIA);
+        verDetalles.setOnClickListener(v -> {
+            boolean abrir = detalles.getVisibility() != View.VISIBLE;
+            detalles.setVisibility(abrir ? View.VISIBLE : View.GONE);
+            verDetalles.setText(abrir ? "Ocultar detalles" : "Ver detalles");
+        });
+        if (savedInstanceState != null && fotosAnalizadas) {
+            mostrarResumen(savedInstanceState.getString("resumen"), savedInstanceState.getString("detalles"));
+        }
+        if (savedInstanceState != null && savedInstanceState.getBoolean("destino") && ultimoResultado != null) mostrarPaso(true);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (enviando) return;
+        if (enDestino) mostrarPaso(false);
+        else super.onBackPressed();
+    }
+
+    private void mostrarPaso(boolean destino) {
+        enDestino = destino;
+        findViewById(R.id.seccionFotos).setVisibility(destino ? View.GONE : View.VISIBLE);
+        findViewById(R.id.seccionObjeto).setVisibility(destino ? View.GONE : View.VISIBLE);
+        findViewById(R.id.seccionDestino).setVisibility(destino ? View.VISIBLE : View.GONE);
+        findViewById(R.id.confirmacionFooter).setVisibility(destino ? View.VISIBLE : View.GONE);
+        TextView titulo = findViewById(R.id.donacionTitulo);
+        titulo.setText(destino ? R.string.destino_titulo : R.string.donacion_titulo);
+        findViewById(R.id.donacionPantalla).setBackgroundResource(
+                destino ? R.color.home_ivory : R.drawable.bg_auth);
+        findViewById(R.id.donacionFooter).setBackgroundResource(
+                destino ? R.drawable.bg_donacion_footer : 0);
+        ((ScrollView) findViewById(R.id.contenedorPasos)).scrollTo(0, 0);
+        if (destino) {
+            actualizarResumenDestino();
+            actualizarEnvio();
+            if (listaFundaciones.getChildCount() == 0) cargarFundaciones();
+        }
+    }
+
+    @Override
+    protected void onRestoreInstanceState(Bundle estado) {
+        super.onRestoreInstanceState(estado);
+        if (enDestino) actualizarResumenDestino();
+    }
+
+    private void actualizarResumenDestino() {
+        TextView objeto = findViewById(R.id.destinoObjeto);
+        objeto.setText(edtTipoObjeto.getText().toString().trim());
+        TextView detalle = findViewById(R.id.destinoDetalle);
+        detalle.setText(getString(R.string.destino_detalle,
+                edtCantidad.getText().toString().trim(),
+                spnUnidad.getSelectedItem(),
+                spnCategoria.getSelectedItem()));
+        ImageView foto = findViewById(R.id.destinoFoto);
+        Glide.with(this).load(fotos[0]).centerCrop().into(foto);
+    }
+
+    private void actualizarEnvio() {
+        boolean tieneFundacion = listaFundaciones.getCheckedRadioButtonId() != View.NO_ID;
+        boolean tieneEntrega = listaEntrega.getCheckedRadioButtonId() != View.NO_ID;
+        enviarDestino.setEnabled(enDestino && ultimoResultado != null
+                && tieneFundacion && tieneEntrega && !enviando);
+        TextView aviso = findViewById(R.id.destinoAviso);
+        aviso.setText(!tieneFundacion ? R.string.destino_elige_fundacion
+                : tieneEntrega ? R.string.destino_revisar : R.string.destino_elige_entrega);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle estado) {
+        super.onSaveInstanceState(estado);
+        for (int i = 0; i < fotos.length; i++) estado.putParcelable("foto" + i, fotos[i]);
+        estado.putString("tipoIA", tipoIA);
+        estado.putString("descripcionIA", descripcionIA);
+        estado.putString("categoriaIA", categoriaIA);
+        estado.putBoolean("analizadas", fotosAnalizadas);
+        estado.putString("resumen", resumen.getText().toString());
+        estado.putString("detalles", detalles.getText().toString());
+        estado.putString("fundacion", fundacion);
+        estado.putLong("fundacionId", fundacionId);
+        estado.putLong("necesidadId", necesidadId);
+        estado.putBoolean("destino", enDestino);
+        estado.putInt("opcionEntrega", listaEntrega.getCheckedRadioButtonId());
+        estado.putSerializable("evaluacion", ultimoResultado);
     }
 
     @Override
@@ -131,34 +203,8 @@ public class DonacionActivity extends Activity {
         }
     }
 
-    // CAMBIAR PASO
-    private void cambiarPaso(int numero) {
-
-        pasoActual = numero;
-
-        txtNumeroPaso.setText("Paso " + numero + " de 3");
-
-        LinearLayout.LayoutParams params =
-                (LinearLayout.LayoutParams) progreso.getLayoutParams();
-
-        params.width = (int) (getResources()
-                .getDisplayMetrics().widthPixels * 0.86 * numero / 3.0);
-
-        progreso.setLayoutParams(params);
-
-        contenedorPasos.removeAllViews();
-    }
-    // PASO 1: INFORMACION DEL OBJETO
-    private void mostrarPaso1() {
-
-        cambiarPaso(1);
-
-        View vista = LayoutInflater.from(this)
-                .inflate(R.layout.frag_donacion_paso1,
-                        contenedorPasos, false);
-
-        contenedorPasos.addView(vista);
-
+    private void configurarFormulario() {
+        View vista = findViewById(R.id.contenedorPasos);
         edtTipoObjeto = vista.findViewById(R.id.edtTipoObjeto);
         edtDescripcion = vista.findViewById(R.id.edtDescripcion);
         edtCantidad = vista.findViewById(R.id.edtCantidad);
@@ -166,9 +212,9 @@ public class DonacionActivity extends Activity {
         spnCategoria = vista.findViewById(R.id.spnCategoria);
         spnUnidad = vista.findViewById(R.id.spnUnidad);
         spnCondicion = vista.findViewById(R.id.spnCondicion);
-        spnEntrega = vista.findViewById(R.id.spnEntrega);
-        spnFundacion = vista.findViewById(R.id.spnFundacion);
-        txtCoincidenciaFundacion = vista.findViewById(R.id.txtCoincidenciaFundacion);
+        listaEntrega = vista.findViewById(R.id.entregaOpciones);
+        listaFundaciones = vista.findViewById(R.id.fundaciones);
+        enviarDestino = findViewById(R.id.enviarDonacion);
 
         configurarSpinner(spnCategoria, new String[]{
                 "Seleccionar categoría",
@@ -200,30 +246,33 @@ public class DonacionActivity extends Activity {
                 "Usado"
         });
 
-        configurarSpinner(spnEntrega, new String[]{
-                "Seleccionar entrega",
-                "Retiro",
-                "Punto de encuentro"
-        });
-
-        configurarSpinner(spnFundacion, new String[]{
-                "Seleccionar fundación",
-                "Fundación Alalay",
-                "Fundación Pallini",
-                "World Vision Bolivia"
-        });
-
-        spnCategoria.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                actualizarFundacionesRecomendadas(String.valueOf(parent.getItemAtPosition(position)));
+        findViewById(R.id.reintentarFundaciones).setOnClickListener(v -> cargarFundaciones());
+        findViewById(R.id.destinoEditar).setOnClickListener(v -> mostrarPaso(false));
+        listaFundaciones.setOnCheckedChangeListener((grupo, id) -> {
+            RadioButton opcion = grupo.findViewById(id);
+            if (opcion == null) {
+                actualizarEnvio();
+                return;
             }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {}
+            Fundacion elegida = (Fundacion) opcion.getTag();
+            if (fundacionId != elegida.getId()) {
+                necesidadId = -1L;
+                if (fundacionId > 0) listaEntrega.clearCheck();
+            }
+            fundacionId = elegida.getId();
+            fundacion = elegida.getNombre();
+            actualizarEnvio();
         });
-
-        cargarNecesidadesParaCoincidencias();
+        listaEntrega.setOnCheckedChangeListener((grupo, id) -> actualizarEnvio());
+        enviarDestino.setOnClickListener(v -> {
+            if (enviando || !enDestino || ultimoResultado == null
+                    || listaFundaciones.getCheckedRadioButtonId() == View.NO_ID) return;
+            RadioButton opcion = listaEntrega.findViewById(listaEntrega.getCheckedRadioButtonId());
+            if (opcion == null) return;
+            guardarDatos();
+            entrega = opcion.getText().toString();
+            registrarDonacion();
+        });
 
         // RESTAURAR DATOS
         if (tipo != null) edtTipoObjeto.setText(tipo);
@@ -233,101 +282,64 @@ public class DonacionActivity extends Activity {
         seleccionarSpinner(spnCategoria, categoria);
         seleccionarSpinner(spnUnidad, unidad);
         seleccionarSpinner(spnCondicion, condicion);
-        seleccionarSpinner(spnEntrega, entrega);
-        seleccionarSpinner(spnFundacion, fundacion);
 
-        vista.findViewById(R.id.btnSiguiente1)
-                .setOnClickListener(v -> {
 
-                    if (!validarPaso1()) return;
-
-                    guardarDatos();
-
-                    mostrarPaso2();
-                });
-    }
-
-    private void actualizarFundacionesRecomendadas(String categoriaElegida) {
-        if (spnFundacion == null) return;
-
-        String seleccionActual = fundacion;
-        if (spnFundacion.getSelectedItem() != null
-                && !String.valueOf(spnFundacion.getSelectedItem()).startsWith("Seleccionar")) {
-            seleccionActual = String.valueOf(spnFundacion.getSelectedItem());
-        }
-
-        Set<String> nombres = new LinkedHashSet<>();
-        int coincidencias = 0;
-        for (Necesidad necesidad : NecesidadesRepositorio.ordenar(necesidadesActivas, categoriaElegida)) {
-            if (necesidad.getCategoria().equalsIgnoreCase(categoriaElegida)) {
-                nombres.add(necesidad.getFundacion());
-                coincidencias++;
+        enviar = vista.findViewById(R.id.btnSiguiente1);
+        enviar.setOnClickListener(v -> {
+            if (!fotosAnalizadas) {
+                avisarFotos("Analiza las tres fotografías antes de continuar.");
+                return;
             }
-        }
-        nombres.add("Fundación Alalay");
-        nombres.add("Fundación Pallini");
-        nombres.add("World Vision Bolivia");
-        for (Fundacion fundacionDisponible : fundacionesDisponibles) {
-            nombres.add(fundacionDisponible.getNombre());
-        }
-
-        List<String> opciones = new ArrayList<>();
-        opciones.add("Seleccionar fundación");
-        opciones.addAll(nombres);
-        configurarSpinner(spnFundacion, opciones.toArray(new String[0]));
-        seleccionarSpinner(spnFundacion, seleccionActual);
-
-        if (txtCoincidenciaFundacion != null) {
-            txtCoincidenciaFundacion.setText(coincidencias > 0
-                    ? coincidencias + (coincidencias == 1 ? " necesidad coincide" : " necesidades coinciden")
-                        + " con esta categoría. Las fundaciones recomendadas aparecen primero."
-                    : "No hay una necesidad exacta publicada; puedes elegir cualquier fundación.");
-        }
+            if (!validarPaso1()) return;
+            guardarDatos();
+            analizarImagenes(true);
+        });
     }
 
-    private void cargarNecesidadesParaCoincidencias() {
-        SupabaseClient.getInstance(this).getDbService()
-                .getNecesidadesActivas("*,fundacion:fundaciones(nombre)", "eq.ACTIVA")
-                .enqueue(new Callback<List<Necesidad>>() {
-                    @Override
-                    public void onResponse(Call<List<Necesidad>> call,
-                                           Response<List<Necesidad>> response) {
-                        if (!response.isSuccessful() || response.body() == null) return;
-                        necesidadesActivas.clear();
-                        necesidadesActivas.addAll(response.body());
-                        if (pasoActual == 1 && spnCategoria != null
-                                && spnCategoria.getSelectedItem() != null) {
-                            actualizarFundacionesRecomendadas(
-                                    String.valueOf(spnCategoria.getSelectedItem()));
-                        }
-                    }
+    private void cargarFundaciones() {
+        if (cargandoFundaciones) return;
+        cargandoFundaciones = true;
+        TextView estado = findViewById(R.id.estadoFundaciones);
+        View reintentar = findViewById(R.id.reintentarFundaciones);
+        estado.setText(R.string.destino_cargando);
+        estado.setVisibility(View.VISIBLE);
+        reintentar.setVisibility(View.GONE);
+        SupabaseClient.getInstance(this).getDbService().getFundaciones().enqueue(new Callback<List<Fundacion>>() {
+            @Override
+            public void onResponse(Call<List<Fundacion>> call, Response<List<Fundacion>> respuesta) {
+                cargandoFundaciones = false;
+                if (isFinishing() || isDestroyed()) return;
+                if (!respuesta.isSuccessful() || respuesta.body() == null) {
+                    onFailure(call, new IllegalStateException());
+                    return;
+                }
+                listaFundaciones.clearCheck();
+                listaFundaciones.removeAllViews();
+                for (Fundacion item : respuesta.body()) {
+                    if (item.getId() == null || item.getNombre().trim().isEmpty()) continue;
+                    RadioButton opcion = (RadioButton) getLayoutInflater()
+                            .inflate(R.layout.item_donacion_fundacion, listaFundaciones, false);
+                    opcion.setId(View.generateViewId());
+                    opcion.setTag(item);
+                    opcion.setText(item.getNombre());
+                    listaFundaciones.addView(opcion);
+                    if (item.getId() == fundacionId) listaFundaciones.check(opcion.getId());
+                }
+                boolean vacia = listaFundaciones.getChildCount() == 0;
+                estado.setText(R.string.destino_sin_fundaciones);
+                estado.setVisibility(vacia ? View.VISIBLE : View.GONE);
+                reintentar.setVisibility(vacia ? View.VISIBLE : View.GONE);
+            }
 
-                    @Override
-                    public void onFailure(Call<List<Necesidad>> call, Throwable throwable) {
-                        // El formulario sigue disponible aunque no haya conexión para recomendar.
-                    }
-                });
-
-        SupabaseClient.getInstance(this).getDbService().getFundaciones()
-                .enqueue(new Callback<List<Fundacion>>() {
-                    @Override
-                    public void onResponse(Call<List<Fundacion>> call,
-                                           Response<List<Fundacion>> response) {
-                        if (!response.isSuccessful() || response.body() == null) return;
-                        fundacionesDisponibles.clear();
-                        fundacionesDisponibles.addAll(response.body());
-                        if (pasoActual == 1 && spnCategoria != null
-                                && spnCategoria.getSelectedItem() != null) {
-                            actualizarFundacionesRecomendadas(
-                                    String.valueOf(spnCategoria.getSelectedItem()));
-                        }
-                    }
-
-                    @Override
-                    public void onFailure(Call<List<Fundacion>> call, Throwable throwable) {
-                        // Se conserva el catálogo visible como respaldo.
-                    }
-                });
+            @Override
+            public void onFailure(Call<List<Fundacion>> call, Throwable error) {
+                cargandoFundaciones = false;
+                if (isFinishing() || isDestroyed()) return;
+                estado.setText(R.string.destino_error_fundaciones);
+                estado.setVisibility(View.VISIBLE);
+                reintentar.setVisibility(View.VISIBLE);
+            }
+        });
     }
 
     private void configurarSpinner(
@@ -363,15 +375,12 @@ public class DonacionActivity extends Activity {
 
     private boolean validarPaso1() {
 
-        if (edtTipoObjeto.getText().toString().trim().isEmpty()
-                || edtDescripcion.getText().toString().trim().isEmpty()
-                || edtCantidad.getText().toString().trim().isEmpty()) {
-
-            Toast.makeText(this,
-                    "Completa todos los campos.",
-                    Toast.LENGTH_SHORT).show();
-
-            return false;
+        for (EditText campo : new EditText[]{edtTipoObjeto, edtDescripcion, edtCantidad}) {
+            if (campo.getText().toString().trim().isEmpty()) {
+                campo.setError("Completa este campo.");
+                campo.requestFocus();
+                return false;
+            }
         }
 
         try {
@@ -381,34 +390,31 @@ public class DonacionActivity extends Activity {
 
             if (valor <= 0) {
 
-                Toast.makeText(this,
-                        "La cantidad debe ser mayor a cero.",
-                        Toast.LENGTH_SHORT).show();
+                edtCantidad.setError("La cantidad debe ser mayor a cero.");
+                edtCantidad.requestFocus();
 
                 return false;
             }
 
         } catch (NumberFormatException e) {
 
-            Toast.makeText(this,
-                    "Introduce una cantidad válida.",
-                    Toast.LENGTH_SHORT).show();
+            edtCantidad.setError("Introduce una cantidad válida.");
+            edtCantidad.requestFocus();
 
             return false;
         }
 
-        if (spnCategoria.getSelectedItemPosition() == 0
-                || spnCondicion.getSelectedItemPosition() == 0
-                || spnEntrega.getSelectedItemPosition() == 0
-                || spnFundacion.getSelectedItemPosition() == 0) {
-
-            Toast.makeText(this,
-                    "Selecciona todas las opciones.",
-                    Toast.LENGTH_SHORT).show();
-
-            return false;
+        for (Spinner campo : new Spinner[]{spnCategoria, spnCondicion}) {
+            if (campo.getSelectedItemPosition() <= 0) {
+                String mensaje = String.valueOf(campo.getItemAtPosition(0));
+                if (campo.getSelectedView() instanceof TextView) {
+                    ((TextView) campo.getSelectedView()).setError(mensaje);
+                }
+                campo.requestRectangleOnScreen(new android.graphics.Rect(0, 0, campo.getWidth(), campo.getHeight()));
+                Toast.makeText(this, mensaje, Toast.LENGTH_SHORT).show();
+                return false;
+            }
         }
-
         return true;
     }
 
@@ -421,35 +427,11 @@ public class DonacionActivity extends Activity {
         categoria = spnCategoria.getSelectedItem().toString();
         unidad = spnUnidad.getSelectedItem().toString();
         condicion = spnCondicion.getSelectedItem().toString();
-        entrega = spnEntrega.getSelectedItem().toString();
-        fundacion = spnFundacion.getSelectedItem().toString();
-        long idEncontrado = buscarFundacionId(fundacion);
-        if (idEncontrado > 0) {
-            if (fundacionId != idEncontrado) necesidadId = -1L;
-            fundacionId = idEncontrado;
-        }
-    }
-
-    private long buscarFundacionId(String nombre) {
-        for (Fundacion item : fundacionesDisponibles) {
-            if (item.getId() != null && item.getNombre().equalsIgnoreCase(nombre)) {
-                return item.getId();
-            }
-        }
-        return -1L;
     }
 
     // PASO 2: FOTOGRAFIA
-    private void mostrarPaso2() {
-
-        cambiarPaso(2);
-
-        View vista = LayoutInflater.from(this)
-                .inflate(R.layout.frag_donacion_paso2,
-                        contenedorPasos, false);
-
-        contenedorPasos.addView(vista);
-
+    private void configurarFotos() {
+        View vista = findViewById(R.id.contenedorPasos);
         int[] idsImagenes = {
                 R.id.imgFrente,
                 R.id.imgTrasera,
@@ -478,11 +460,8 @@ public class DonacionActivity extends Activity {
                     .setOnClickListener(v -> seleccionarFoto(indice));
         }
 
-        vista.findViewById(R.id.btnAnterior2)
-                .setOnClickListener(v -> mostrarPaso1());
-
-        vista.findViewById(R.id.btnSiguiente2)
-                .setOnClickListener(v -> {
+        analizar = vista.findViewById(R.id.btnSiguiente2);
+        analizar.setOnClickListener(v -> {
 
                     if (fotos[0] == null
                             || fotos[1] == null
@@ -495,14 +474,14 @@ public class DonacionActivity extends Activity {
                         return;
                     }
 
-                    mostrarPaso3();
-                    analizarImagenes();
+                    analizarImagenes(false);
                 });
     }
 
     // Pregunta si quiere usar la CAMARA (dentro de la app) o la GALERIA
     private void seleccionarFoto(int indice) {
 
+        if (enviando) return;
         String[] opciones = {"Tomar foto con la cámara", "Elegir de la galería"};
 
         new AlertDialog.Builder(this)
@@ -552,7 +531,8 @@ public class DonacionActivity extends Activity {
             if (ruta != null) {
                 fotos[indice] = Uri.fromFile(new File(ruta));
 
-                if (pasoActual == 2 && imagenes[indice] != null) {
+                invalidarAnalisis();
+                if (imagenes[indice] != null) {
                     mostrarMiniatura(imagenes[indice], fotos[indice]);
                 }
             }
@@ -581,7 +561,8 @@ public class DonacionActivity extends Activity {
 
                 fotos[indice] = uri;
 
-                if (pasoActual == 2 && imagenes[indice] != null) {
+                invalidarAnalisis();
+                if (imagenes[indice] != null) {
                     mostrarMiniatura(imagenes[indice], uri);
                 }
             }
@@ -595,86 +576,41 @@ public class DonacionActivity extends Activity {
         imageView.setImageURI(uri);
     }
 
-    // PASO 3: ANALISIS DE IMAGENES
-    private void mostrarPaso3() {
-
-        cambiarPaso(3);
-
-        View vista = LayoutInflater.from(this)
-                .inflate(R.layout.frag_donacion_paso3,
-                        contenedorPasos, false);
-
-        contenedorPasos.addView(vista);
-
-        progresoAnalisis =
-                vista.findViewById(R.id.progresoAnalisis);
-
-        txtEstadoAnalisis =
-                vista.findViewById(R.id.txtEstadoAnalisis);
-
-        txtCalidad =
-                vista.findViewById(R.id.txtCalidad);
-
-        txtEstadoObjeto =
-                vista.findViewById(R.id.txtEstadoObjeto);
-
-        txtResultado =
-                vista.findViewById(R.id.txtResultado);
-
-        txtMensajeResultado =
-                vista.findViewById(R.id.txtMensajeResultado);
-
-        // NUEVAS PUNTUACIONES
-        barraCalidad =
-                vista.findViewById(R.id.barraCalidad);
-
-        barraEstadoObjeto =
-                vista.findViewById(R.id.barraEstadoObjeto);
-
-        txtDetalleCalidad =
-                vista.findViewById(R.id.txtDetalleCalidad);
-
-        txtDetalleObjeto =
-                vista.findViewById(R.id.txtDetalleObjeto);
-
-        btnContinuar3 =
-                vista.findViewById(R.id.btnContinuar3);
-
-        btnContinuar3.setEnabled(false);
-
-        vista.findViewById(R.id.btnRetornar)
-                .setOnClickListener(v -> {
-                    analisisId++;   // cancela el analisis en curso
-                    mostrarPaso2();
-                });
-
-        btnContinuar3.setOnClickListener(v -> {
-
-            if (!analisisAceptado) return;
-
-            Toast.makeText(this,
-                    "Análisis aprobado. Próximamente registraremos tu donación.",
-                    Toast.LENGTH_LONG).show();
-
-            // Aquí conectaremos la base de datos.
-        });
+    private void avisarFotos(String mensaje) {
+        resumen.setText(mensaje);
+        resumen.requestRectangleOnScreen(new android.graphics.Rect(0, 0, resumen.getWidth(), resumen.getHeight()));
+        Toast.makeText(this, mensaje, Toast.LENGTH_SHORT).show();
     }
 
-    // ANALISIS REAL CON LA RED NEURONAL
-    private void analizarImagenes() {
+    private void invalidarAnalisis() {
+        if (edtTipoObjeto.getText().toString().equals(tipoIA)) edtTipoObjeto.setText("");
+        if (edtDescripcion.getText().toString().equals(descripcionIA)) edtDescripcion.setText("");
+        if (spnCategoria.getSelectedItem().equals(categoriaIA)) spnCategoria.setSelection(0);
+        tipoIA = descripcionIA = categoriaIA = null;
+        analisisId++;
+        fotosAnalizadas = false;
+        analizar.setEnabled(true);
+        enviar.setEnabled(true);
+        mostrarResumen("Cuando tengas las tres fotos, pulsa Analizar imágenes.", "");
+    }
 
-        analisisAceptado = false;
-        ultimoResultado = null;
+    private void mostrarResumen(String texto, String detalle) {
+        resumen.setText(texto);
+        detalles.setText(detalle);
+        detalles.setVisibility(View.GONE);
+        verDetalles.setText("Ver detalles");
+        verDetalles.setVisibility(detalle == null || detalle.isEmpty() ? View.GONE : View.VISIBLE);
+    }
 
+    private void analizarImagenes(boolean paraEnviar) {
         final int idActual = ++analisisId;
 
-        btnContinuar3.setEnabled(false);
-        progresoAnalisis.setProgress(15);
-        txtEstadoAnalisis.setText("Analizando fotografías con la red neuronal...");
-
+        analizar.setEnabled(false);
+        enviar.setEnabled(false);
+        mostrarResumen(paraEnviar ? "Evaluando la donación…" : "Analizando fotos…", "");
         final Uri[] copiaFotos = fotos.clone();
-        final String categoriaDeclarada = categoria;
-        final String condicionDeclarada = condicion;
+        final String categoriaDeclarada = paraEnviar ? categoria : null;
+        final String condicionDeclarada = paraEnviar ? condicion : null;
 
         // 1) Cargar las fotos en un hilo aparte
         new Thread(() -> {
@@ -700,11 +636,33 @@ public class DonacionActivity extends Activity {
             runOnUiThread(() -> {
                 if (idActual != analisisId || isFinishing()) return;
 
-                progresoAnalisis.setProgress(45);
+
 
                 scorer.evaluate(bitmaps, categoriaDeclarada, condicionDeclarada, resultado -> {
                     if (idActual != analisisId || isFinishing()) return;
-                    mostrarResultado(resultado);
+                    analizar.setEnabled(true);
+                    enviar.setEnabled(true);
+                    if ("Error".equals(resultado.motor)) {
+                        mostrarErrorAnalisis("Vuelve a analizar las fotos.");
+                    } else if (!paraEnviar) {
+                        aplicarSugerencias(resultado);
+                    } else if (!categoriaDeclarada.equals(spnCategoria.getSelectedItem())
+                            || !condicionDeclarada.equals(spnCondicion.getSelectedItem())) {
+                        mostrarResumen("Cambiaste los datos durante la evaluación. Revisa y vuelve a enviar.", "");
+                    } else if (resultado.nivel == 0) {
+                        mostrarResumen("Revisa las fotos o la categoría antes de enviar.", resultado.detalleObjeto);
+                        avisarFotos(resumen.getText().toString());
+                    } else if (validarPaso1()) {
+                        guardarDatos();
+                        ultimoResultado = resultado;
+                        String estado = resultado.nivel == 2 ? "Aprobada para envío" : "Con observaciones";
+                        String balance = "Calidad de fotos · " + formatoPuntaje(resultado.calidadFotos)
+                                + "/10\nEvaluación del objeto · " + formatoPuntaje(resultado.puntuacionObjeto)
+                                + "/10\nPuntuación final · " + formatoPuntaje(resultado.puntuacionFinal)
+                                + "/10\n" + resultado.detalleObjeto;
+                        mostrarResumen(estado, balance);
+                        mostrarPaso(true);
+                    }
                 });
             });
 
@@ -713,75 +671,48 @@ public class DonacionActivity extends Activity {
 
     private void mostrarErrorAnalisis(String mensaje) {
 
-        analisisAceptado = false;
-        progresoAnalisis.setProgress(0);
-        txtEstadoAnalisis.setText("No se pudo completar el análisis.");
-        txtResultado.setText("Error en el análisis");
-        txtResultado.setTextColor(Color.parseColor("#C53030"));
-        txtMensajeResultado.setText(mensaje);
-        btnContinuar3.setEnabled(false);
+        analizar.setEnabled(true);
+        enviar.setEnabled(true);
+        fotosAnalizadas = false;
+        avisarFotos(mensaje);
     }
 
     private String formatoPuntaje(float valor) {
         return String.format(Locale.getDefault(), "%.1f", valor);
     }
 
-    private void mostrarResultado(ScoreResult r) {
-
-        ultimoResultado = r;
-
-        progresoAnalisis.setProgress(100);
-
-        txtEstadoAnalisis.setText(String.format(Locale.getDefault(),
-                "Evaluación completada · %s · %d ms", r.motor, r.tiempoMs));
-
-        barraCalidad.setMax(100);
-        barraEstadoObjeto.setMax(100);
-
-        barraCalidad.setProgress(Math.round(r.calidadFotos * 10f));
-        barraEstadoObjeto.setProgress(Math.round(r.puntuacionObjeto * 10f));
-
-        txtCalidad.setText(formatoPuntaje(r.calidadFotos) + "/10");
-        txtEstadoObjeto.setText(formatoPuntaje(r.puntuacionObjeto) + "/10");
-
-        txtDetalleCalidad.setText(r.detalleCalidad);
-        txtDetalleObjeto.setText(r.detalleObjeto);
-
-        String puntajeFinal = formatoPuntaje(r.puntuacionFinal) + "/10";
-
-        if (r.nivel == 2) {
-
-            txtResultado.setText("¡Aprobado para donación!");
-            txtResultado.setTextColor(Color.parseColor("#0B8E83"));
-            txtMensajeResultado.setText(
-                    "Puntuación final: " + puntajeFinal
-                            + ". Tu producto cumple con las condiciones requeridas.");
-
-        } else if (r.nivel == 1) {
-
-            txtResultado.setText("Aprobado con observaciones");
-            txtResultado.setTextColor(Color.parseColor("#B45309"));
-            txtMensajeResultado.setText(
-                    "Puntuación final: " + puntajeFinal
-                            + ". La fundación revisará tu donación antes de aceptarla.");
-
+    private void aplicarSugerencias(ScoreResult r) {
+        fotosAnalizadas = true;
+        String sugerencia = r.objetoDetectado + (r.colorDetectado.isEmpty() ? "." :
+                " de color " + r.colorDetectado.toLowerCase(Locale.ROOT) + ".");
+        String calidad = "Calidad de fotos · " + formatoPuntaje(r.calidadFotos) + "/10\n" + r.detalleCalidad;
+        String color = r.colorDetectado.isEmpty() ? "" : "\nColor predominante · " + r.colorDetectado;
+        if (r.puedeSugerir()) {
+            if (edtTipoObjeto.length() == 0) edtTipoObjeto.setText(tipoIA = r.objetoDetectado);
+            if (edtDescripcion.length() == 0) edtDescripcion.setText(descripcionIA = sugerencia);
+            if (spnCategoria.getSelectedItemPosition() == 0 && r.categoriaDetectada != null) {
+                categoriaIA = "Otros";
+                for (int i = 1; i < spnCategoria.getCount(); i++) {
+                    String opcion = spnCategoria.getItemAtPosition(i).toString();
+                    if (r.categoriaDetectada.equals(DonationScorer.mapearCategoria(opcion))) {
+                        categoriaIA = opcion;
+                        break;
+                    }
+                }
+                seleccionarSpinner(spnCategoria, categoriaIA);
+            }
+            String fuente = r.identificadoPorEtiqueta ? "Texto de la etiqueta"
+                    : "Confianza visual · " + Math.round(100 * r.confianzaObjeto) + " %";
+            mostrarResumen("Posible " + r.objetoDetectado + " · Fotos " + formatoPuntaje(r.calidadFotos)
+                    + "/10", calidad + "\nReconocimiento · " + fuente + color);
         } else {
-
-            txtResultado.setText("No aprobado");
-            txtResultado.setTextColor(Color.parseColor("#C53030"));
-            txtMensajeResultado.setText(
-                    "Puntuación final: " + puntajeFinal
-                            + ". Mejora las fotografías (buena luz, objeto centrado) o revisa "
-                            + "la categoría elegida y vuelve a intentarlo.");
+            if (edtDescripcion.length() == 0 && !r.colorDetectado.isEmpty()) {
+                edtDescripcion.setText(descripcionIA = "Color predominante: " + r.colorDetectado.toLowerCase(Locale.ROOT) + ".");
+            }
+            mostrarResumen("Objeto por confirmar · Fotos " + formatoPuntaje(r.calidadFotos) + "/10",
+                    calidad + "\nReconocimiento · Sin identificación fiable" + color
+                            + "\nPrueba una foto de la etiqueta o toma otra vista del objeto.");
         }
-
-        analisisAceptado = r.nivel >= 1;
-        btnContinuar3.setEnabled(analisisAceptado);
-
-        btnContinuar3.setOnClickListener(v -> {
-            if (!analisisAceptado) return;
-            registrarDonacion();
-        });
     }
 
     private void registrarDonacion() {
@@ -797,7 +728,7 @@ public class DonacionActivity extends Activity {
         if (ultimoResultado != null) {
             descripcionFinal += "\n[Puntuación IA: "
                     + formatoPuntaje(ultimoResultado.puntuacionFinal) + "/10";
-            if (!ultimoResultado.objetoDetectado.isEmpty()) {
+            if (ultimoResultado.puedeSugerir()) {
                 descripcionFinal += " · Detectado: " + ultimoResultado.objetoDetectado;
             }
             if (!ultimoResultado.colorDetectado.isEmpty()) {
@@ -820,13 +751,20 @@ public class DonacionActivity extends Activity {
                 entrega,
                 fundacion,
                 fecha,
-                EstadoDonacion.ENVIADA
+                EstadoDonacion.GUARDADA_LOCAL
         );
+
+        Uri fotoFrontal = fotos[0];
+        enviar.setEnabled(false);
+        analizar.setEnabled(false);
+        enviando = true;
+        enviarDestino.setText(R.string.destino_enviando);
+        actualizarEnvio();
 
         if (userId == null || userId.isEmpty() || "demo_user".equals(userId)
                 || fundacionId < 0) {
             DonacionesRepositorio.agregar(this, nuevaDonacionLocal);
-            finalizarDonacion("Donación guardada en este teléfono. Conéctate para sincronizarla.");
+            guardarPortadaYMostrarHistorial(nuevaDonacionLocal, fotoFrontal);
             return;
         }
 
@@ -838,8 +776,6 @@ public class DonacionActivity extends Activity {
                 tipo, categoria, descripcionFinal, cantidadNumero, unidad,
                 condicion, entrega, puntaje, EstadoDonacion.ENVIADA);
 
-        btnContinuar3.setEnabled(false);
-        btnContinuar3.setText("Enviando donación...");
         SupabaseClient.getInstance(this).getDbService()
                 .insertDonacion("return=representation", nuevaDonacion)
                 .enqueue(new Callback<List<DonacionSupabase>>() {
@@ -847,24 +783,37 @@ public class DonacionActivity extends Activity {
                     public void onResponse(Call<List<DonacionSupabase>> call,
                                            Response<List<DonacionSupabase>> response) {
                         if (response.isSuccessful()) {
-                            finalizarDonacion("Donación enviada correctamente a " + fundacion + ".");
+                            List<DonacionSupabase> resultado = response.body();
+                            if (resultado != null && !resultado.isEmpty()) {
+                                nuevaDonacionLocal.setId(resultado.get(0).getId());
+                            }
+                            nuevaDonacionLocal.setEstado(EstadoDonacion.ENVIADA);
                         } else {
                             DonacionesRepositorio.agregar(DonacionActivity.this, nuevaDonacionLocal);
-                            finalizarDonacion("Supabase no respondió. La donación quedó guardada localmente.");
                         }
+                        guardarPortadaYMostrarHistorial(nuevaDonacionLocal, fotoFrontal);
                     }
 
                     @Override
                     public void onFailure(Call<List<DonacionSupabase>> call, Throwable throwable) {
                         DonacionesRepositorio.agregar(DonacionActivity.this, nuevaDonacionLocal);
-                        finalizarDonacion("Sin conexión. La donación quedó guardada localmente.");
+                        guardarPortadaYMostrarHistorial(nuevaDonacionLocal, fotoFrontal);
                     }
                 });
     }
 
-    private void finalizarDonacion(String mensaje) {
-        Toast.makeText(this, mensaje, Toast.LENGTH_LONG).show();
-        startActivity(new Intent(this, HistorialActivity.class));
+    private void guardarPortadaYMostrarHistorial(Donacion donacion, Uri fotoFrontal) {
+        Context aplicacion = getApplicationContext();
+        new Thread(() -> {
+            FotosDonacion.guardar(aplicacion, donacion, fotoFrontal);
+            runOnUiThread(() -> mostrarHistorial(donacion));
+        }, "portada-donacion").start();
+    }
+
+    private void mostrarHistorial(Donacion donacion) {
+        if (isFinishing() || isDestroyed()) return;
+        startActivity(new Intent(this, HistorialActivity.class)
+                .putExtra(HistorialActivity.EXTRA_DONACION_RECIENTE, donacion));
         finish();
     }
 }

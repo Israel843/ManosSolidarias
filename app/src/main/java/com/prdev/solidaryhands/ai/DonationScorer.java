@@ -4,6 +4,11 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.os.Handler;
 import android.os.Looper;
+import com.google.android.gms.tasks.Tasks;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -37,6 +42,7 @@ public class DonationScorer {
 
     private final TfliteDonationClassifier tflite;
     private final MlKitFallbackAnalyzer mlKit;
+    private final TextRecognizer lector = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -89,6 +95,7 @@ public class DonationScorer {
 
         Map<String, Float> probPorClase = new LinkedHashMap<>();          // etiqueta -> prob
         Map<String, String> categoriaPorEtiqueta = new HashMap<>();       // etiqueta -> categoria
+        Map<String, Integer> vistasPorEtiqueta = new HashMap<>();
         float recoAcum = 0f;
         float pesoAcum = 0f;
         boolean usoTflite = tflite.isAvailable();
@@ -103,6 +110,11 @@ public class DonationScorer {
                 List<PredictionResult.Candidate> v1 = tflite.classifyTopK(foto, 12);
                 List<PredictionResult.Candidate> v2 = tflite.classifyGeneral(foto, 1000);
 
+                String primera = v1.isEmpty() ? null : v1.get(0).label;
+                if (primera != null) vistasPorEtiqueta.merge(primera, 1, Integer::sum);
+                if (!v2.isEmpty() && !v2.get(0).label.equals(primera)) {
+                    vistasPorEtiqueta.merge(v2.get(0).label, 1, Integer::sum);
+                }
                 float m1 = 0f, m2 = 0f;
                 for (PredictionResult.Candidate c : v1) {
                     probPorClase.merge(c.label, c.confidence * peso, Float::sum);
@@ -154,13 +166,35 @@ public class DonationScorer {
             }
         }
         if (mejorClave != null) {
+            r.vistasCoincidentes = vistasPorEtiqueta.getOrDefault(mejorClave, 0);
             r.objetoDetectado = mejorClave;
+            r.categoriaDetectada = categoriaPorEtiqueta.get(mejorClave);
             r.confianzaObjeto = Math.min(1f, mejorProb);
             r.coincideCategoria = categoriaRed != null
                     && categoriaRed.equals(categoriaPorEtiqueta.get(mejorClave));
         }
         r.colorDetectado = fotos.isEmpty() ? ""
                 : ColorExtractor.extractDominantColorName(fotos.get(0));
+
+        for (int i = fotos.size() - 1; i >= 0; i--) {
+            try {
+                String texto = Tasks.await(lector.process(InputImage.fromBitmap(fotos.get(i), 0)),
+                        3, java.util.concurrent.TimeUnit.SECONDS).getText();
+                if (EtiquetaCargador.reconoce(texto)) {
+                    r.identificadoPorEtiqueta = true;
+                    r.objetoDetectado = "Cargador";
+                    r.categoriaDetectada = "Tecnología";
+                    r.coincideCategoria = r.categoriaDetectada.equals(categoriaRed);
+                    recoMedia = r.coincideCategoria ? 1f : 0f;
+                    break;
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+                break;
+            }
+        }
 
         // ---------- 3) Puntuación del objeto ----------
         float condicion = puntajeCondicion(condicionDeclarada);
@@ -169,6 +203,12 @@ public class DonationScorer {
             float reconocimiento = Math.min(1f, masaMedia / 0.70f) * 10f;
             r.puntuacionObjeto = 0.65f * reconocimiento + 0.35f * condicion;
             r.detalleObjeto = describirObjeto(r, masaMedia, categoriaDeclarada);
+            if (r.identificadoPorEtiqueta) {
+                r.detalleObjeto = "Cargador identificado por su etiqueta. "
+                        + (r.coincideCategoria ? "Coincide con Tecnología." : "Revisa la categoría elegida.");
+            } else if (!r.puedeSugerir()) {
+                r.detalleObjeto = "Objeto sin identificar con suficiente certeza.";
+            }
         } else {
             r.puntuacionObjeto = condicion * 0.85f;
             r.detalleObjeto = "La red neuronal aún no reconoce la categoría \"" + categoriaDeclarada
@@ -269,7 +309,10 @@ public class DonationScorer {
     }
 
     public void close() {
-        tflite.close();
+        executor.execute(() -> {
+            lector.close();
+            tflite.close();
+        });
         executor.shutdown();
     }
 }

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="destino_titulo">Confirma tu donación</string>
+    <string name="donacion_titulo">Nueva donación</string>
+    <string name="destino_editar">Editar</string>
+    <string name="destino_editar_donacion">Editar la donación</string>
+    <string name="destino_retiro">Retiro</string>
+    <string name="destino_encuentro">Punto de encuentro</string>
+    <string name="destino_resumen">Tu donación</string>
+    <string name="destino_detalle">%1$s %2$s · %3$s</string>
+    <string name="destino_fundacion">Elige una fundación</string>
+    <string name="destino_entrega">Forma de entrega</string>
+    <string name="destino_enviar">Enviar donación</string>
+    <string name="destino_enviando">Enviando donación…</string>
+    <string name="destino_elige_fundacion">Selecciona una fundación para continuar.</string>
+    <string name="destino_elige_entrega">Selecciona cómo entregarás la donación.</string>
+    <string name="destino_revisar">Revisa la fundación y la forma de entrega antes de enviar.</string>
+    <string name="destino_reintentar">Volver a cargar</string>
+    <string name="destino_cargando">Cargando fundaciones…</string>
+    <string name="destino_sin_fundaciones">Todavía no hay fundaciones disponibles.</string>
+    <string name="destino_error_fundaciones">No se pudo cargar la lista de fundaciones.</string>
+</resources>

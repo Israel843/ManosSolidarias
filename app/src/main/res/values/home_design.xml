@@ -1,0 +1,20 @@
+<resources>
+    <color name="home_petrol">#07544F</color>
+    <color name="home_petrol_deep">#084647</color>
+    <color name="home_ivory">#FBF7F0</color>
+    <color name="home_ink">#172B2B</color>
+    <color name="home_mint">#D0EBE2</color>
+    <color name="home_peach">#FCE8E0</color>
+    <color name="home_rust">#8F2C15</color>
+    <color name="home_heart">#FF927C</color>
+    <string name="home_greeting">Hola, %1$s</string>
+    <string name="home_guest_name">amigo solidario</string>
+    <string name="home_clothes_title">Cómo preparar la ropa</string>
+    <string name="home_food_title">Cómo preparar alimentos</string>
+    <string name="home_stories_title">Historias que inspiran</string>
+    <string name="home_stories_empty">Pronto podrás ver aquí historias de donantes, voluntarios y fundaciones.</string>
+    <string name="home_story_watch">▶ Ver en YouTube</string>
+    <string name="home_story_open_error">No se encontró una aplicación para abrir el video.</string>
+    <string name="home_clothes_tip">Dobla las prendas limpias y secas. Para registrarlas, toma fotos con buena luz y agrega una de cerca si hay daños visibles.</string>
+    <string name="home_food_tip">Consulta qué productos recibe la fundación. Al registrar la donación, indica la cantidad y fotografía la etiqueta del empaque.</string>
+</resources>

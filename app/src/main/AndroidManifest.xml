@@ -41,6 +41,9 @@
             android:name=".HistorialActivity"
             android:exported="false"/>
         <activity
+            android:name=".DetalleDonacionActivity"
+            android:exported="false"/>
+        <activity
             android:name=".FundacionActivity"
             android:exported="false"/>
         <activity

@@ -3,7 +3,9 @@ package com.prdev.solidaryhands.ai;
 /**
  * Resultado de la evaluación de una donación (todas las puntuaciones van de 0 a 10).
  */
-public class ScoreResult {
+public class ScoreResult implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
+    public int vistasCoincidentes;
 
     /** Calidad de las fotos (nitidez + iluminación). */
     public float calidadFotos;
@@ -19,6 +21,13 @@ public class ScoreResult {
 
     /** Confianza (0..1) del objeto detectado. */
     public float confianzaObjeto;
+    public String categoriaDetectada;
+    public boolean identificadoPorEtiqueta;
+
+    public boolean puedeSugerir() {
+        return identificadoPorEtiqueta || ((confianzaObjeto >= 0.5f || (confianzaObjeto >= 0.30f && vistasCoincidentes >= 2)) && categoriaDetectada != null
+                && !"Objetos Varios".equals(categoriaDetectada) && !objetoDetectado.isEmpty());
+    }
 
     /** true si la red neuronal puede reconocer la categoría que eligió el usuario. */
     public boolean categoriaReconocible;

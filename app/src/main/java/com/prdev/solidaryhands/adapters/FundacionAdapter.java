@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -85,13 +84,11 @@ public class FundacionAdapter extends RecyclerView.Adapter<FundacionAdapter.Fund
     public static class FundacionViewHolder extends RecyclerView.ViewHolder {
         TextView txtNombre;
         TextView txtDescripcion;
-        ImageView imgLogo;
 
         public FundacionViewHolder(@NonNull View itemView) {
             super(itemView);
             txtNombre = itemView.findViewById(R.id.txtNombreFundacionItem);
             txtDescripcion = itemView.findViewById(R.id.txtDescripcionFundacionItem);
-            imgLogo = itemView.findViewById(R.id.imgLogoFundacion);
         }
     }
 }

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="historial_titulo">Mi historial</string>
+    <string name="historial_sin_fecha">Sin fecha disponible</string>
+    <plurals name="historial_contador">
+        <item quantity="one">%d donación</item>
+        <item quantity="other">%d donaciones</item>
+    </plurals>
+    <string name="historial_detalle">Detalle de donación</string>
+    <string name="historial_foto_objeto">Foto frontal del objeto donado</string>
+    <string name="historial_volver">Volver</string>
+    <string name="historial_enviada">Donación enviada</string>
+    <string name="historial_enviada_mensaje">La enviaste a %1$s.</string>
+    <string name="historial_local">Guardada en este teléfono</string>
+    <string name="historial_local_mensaje">La donación está guardada en tu historial local. El envío a la fundación sigue pendiente.</string>
+    <string name="historial_cargando">Cargando donaciones</string>
+    <string name="historial_vacio">Todavía no tienes donaciones. Aquí podrás consultar las que envíes o guardes.</string>
+    <string name="historial_error">No se pudo cargar el historial en línea.</string>
+    <string name="historial_objeto">Donación</string>
+    <string name="historial_no_disponible">Sin datos</string>
+    <string name="historial_sin_descripcion">Sin descripción</string>
+    <string name="historial_destino">Destino y entrega</string>
+    <string name="historial_fundacion">Fundación</string>
+    <string name="historial_entrega">Forma de entrega</string>
+    <string name="historial_fecha">Fecha de registro</string>
+    <string name="historial_sobre">Sobre la donación</string>
+    <string name="historial_condicion">Condición declarada</string>
+    <string name="historial_ver_analisis">Ver análisis de fotos</string>
+    <string name="historial_puntaje_ia">Puntuación IA: %1$s</string>
+    <string name="historial_ocultar_analisis">Ocultar análisis de fotos</string>
+    <string name="historial_unir">%1$s · %2$s</string>
+    <string name="historial_total">Total de donaciones: %1$d</string>
+</resources>

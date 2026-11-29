@@ -1,139 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/historialScreen"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="@color/background"
-    android:padding="18dp">
-
-    <!-- ENCABEZADO -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="55dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <ImageButton
-            android:id="@+id/btnVolverHistorial"
-            android:layout_width="45dp"
-            android:layout_height="45dp"
-            android:src="@drawable/ic_back"
-            android:background="@android:color/transparent"
-            android:tint="@color/sh_primary"
-            tools:ignore="UseAppTint"
-            android:contentDescription="Volver"/>
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="Mi historial"
-            android:textColor="@color/text_primary"
-            android:textSize="24sp"
-            android:textStyle="bold"/>
-
-    </LinearLayout>
-
-    <!-- CONTADOR -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="90dp"
-        android:orientation="vertical"
-        android:gravity="center_vertical"
-        android:padding="15dp"
-        android:layout_marginTop="15dp"
-        android:background="@drawable/bg_card">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Donaciones realizadas"
-            android:textColor="@color/text_secondary"
-            android:textSize="13sp"/>
-
-        <TextView
-            android:id="@+id/txtTotalDonaciones"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="0 donaciones"
-            android:textColor="@color/sh_primary"
-            android:textSize="23sp"
-            android:textStyle="bold"/>
-
-    </LinearLayout>
-
-    <!-- TITULO -->
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Mis donaciones"
-        android:textSize="19sp"
-        android:textStyle="bold"
-        android:textColor="@color/text_primary"
-        android:layout_marginTop="25dp"
-        android:layout_marginBottom="12dp"/>
-
-    <!-- LISTA -->
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
-
-        <ScrollView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:fillViewport="true">
-
-            <LinearLayout
-                android:id="@+id/contenedorDonaciones"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingBottom="20dp"/>
-
-        </ScrollView>
-
-        <!-- ESTADO VACIO -->
-        <LinearLayout
-            android:id="@+id/contenedorVacio"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:visibility="gone">
-
-            <ImageView
-                android:layout_width="85dp"
-                android:layout_height="85dp"
-                android:src="@android:drawable/ic_menu_recent_history"
-                android:tint="@color/sh_primary"
-                tools:ignore="UseAppTint"
-                android:contentDescription="Historial vacío"/>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Todavía no tienes donaciones"
-                android:textColor="@color/text_primary"
-                android:textSize="18sp"
-                android:textStyle="bold"
-                android:gravity="center"
-                android:layout_marginTop="15dp"/>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Tus donaciones aparecerán aquí."
-                android:textColor="@color/text_secondary"
-                android:textSize="14sp"
-                android:gravity="center"
-                android:layout_marginTop="8dp"/>
-
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/bg_donacion_footer" android:orientation="vertical">
+    <include layout="@layout/historial_encabezado" />
+    <ScrollView android:id="@+id/historialScroll"
+        android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:fillViewport="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingBottom="20dp">
+            <LinearLayout android:id="@+id/historialConfirmacion"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="14dp" android:layout_marginBottom="4dp"
+                android:background="@drawable/bg_surface_soft"
+                android:gravity="center_vertical" android:orientation="horizontal"
+                android:padding="14dp" android:accessibilityLiveRegion="polite" android:visibility="gone">
+                <ImageView android:id="@+id/historialConfirmacionIcono" android:layout_width="28dp"
+                    android:layout_height="28dp" android:contentDescription="@null" />
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp" android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:id="@+id/historialConfirmacionTitulo" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:textColor="@color/home_ink" android:textSize="17sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/historialConfirmacionMensaje" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="3dp" android:textColor="@color/home_ink" android:textSize="14sp" />
+                </LinearLayout>
+            </LinearLayout>
+            <ProgressBar android:id="@+id/historialCargando" android:layout_width="32dp"
+                android:layout_height="32dp" android:layout_gravity="center_horizontal"
+                android:layout_marginTop="18dp" android:indeterminateTint="@color/home_petrol"
+                android:contentDescription="@string/historial_cargando" android:visibility="gone" />
+            <TextView android:id="@+id/contenedorVacio" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="20dp" android:background="@drawable/bg_card" android:padding="18dp" android:textColor="@color/text_secondary" android:visibility="gone" />
+            <LinearLayout android:id="@+id/contenedorDonaciones" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical" />
         </LinearLayout>
-
-    </FrameLayout>
-
+    </ScrollView>
 </LinearLayout>

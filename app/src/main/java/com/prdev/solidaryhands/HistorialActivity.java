@@ -1,24 +1,27 @@
 package com.prdev.solidaryhands;
 
-import android.graphics.Color;
-import android.graphics.Typeface;
+import android.content.Intent;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.IntentCompat;
 
 import com.prdev.solidaryhands.models.Donacion;
 import com.prdev.solidaryhands.models.DonacionSupabase;
 import com.prdev.solidaryhands.models.EstadoDonacion;
 import com.prdev.solidaryhands.network.SessionManager;
 import com.prdev.solidaryhands.network.SupabaseClient;
+import com.prdev.solidaryhands.network.SupabaseConfig;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -26,190 +29,162 @@ import retrofit2.Response;
 
 public class HistorialActivity extends AppCompatActivity {
 
+    static final String EXTRA_DONACION_RECIENTE = "donacionReciente";
+
     private LinearLayout contenedorDonaciones;
-    private LinearLayout contenedorVacio;
-    private TextView txtTotalDonaciones;
-    private SessionManager sessionManager;
+    private Donacion reciente;
+    private Call<List<DonacionSupabase>> consulta;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_historial);
-        UiInsets.aplicar(this, R.id.historialScreen, R.id.historialScreen, true, true);
-
-        sessionManager = SessionManager.getInstance(this);
+        UiInsets.aplicar(this, R.id.historialCabecera, R.id.historialScreen, false, true);
 
         contenedorDonaciones = findViewById(R.id.contenedorDonaciones);
-        contenedorVacio = findViewById(R.id.contenedorVacio);
-        txtTotalDonaciones = findViewById(R.id.txtTotalDonaciones);
-
+        TextView titulo = findViewById(R.id.historialTitulo);
+        titulo.setText(R.string.historial_titulo);
         findViewById(R.id.btnVolverHistorial).setOnClickListener(v -> finish());
 
+        reciente = IntentCompat.getSerializableExtra(getIntent(), EXTRA_DONACION_RECIENTE, Donacion.class);
+        if (reciente != null) mostrarConfirmacion();
         cargarDonaciones();
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (contenedorDonaciones != null) {
-            cargarDonaciones();
-        }
+    private void mostrarConfirmacion() {
+        boolean local = EstadoDonacion.GUARDADA_LOCAL.equals(reciente.getEstado());
+        View aviso = findViewById(R.id.historialConfirmacion);
+        aviso.setBackgroundResource(local ? R.drawable.bg_coral_soft : R.drawable.bg_surface_soft);
+        ImageView icono = aviso.findViewById(R.id.historialConfirmacionIcono);
+        icono.setImageResource(local ? R.drawable.ic_home_clock : R.drawable.ic_historial_check);
+        TextView titulo = aviso.findViewById(R.id.historialConfirmacionTitulo);
+        titulo.setText(local ? R.string.historial_local : R.string.historial_enviada);
+        TextView mensaje = aviso.findViewById(R.id.historialConfirmacionMensaje);
+        mensaje.setText(local ? getString(R.string.historial_local_mensaje)
+                : getString(R.string.historial_enviada_mensaje, reciente.getFundacion()));
+        aviso.setVisibility(View.VISIBLE);
     }
 
     private void cargarDonaciones() {
-        String userId = sessionManager.getUserId();
+        String userId = SessionManager.getInstance(this).getUserId();
+        List<Donacion> locales = DonacionesRepositorio.obtenerTodas(this);
 
-        // Si no hay usuario logueado o estamos en modo local de demostración
-        if (userId == null || userId.isEmpty() || com.prdev.solidaryhands.network.SupabaseConfig.SUPABASE_URL.contains("TU_PROYECTO")) {
-            mostrarLista(DonacionesRepositorio.obtenerTodas(this));
-            return;
-        }
+        boolean consultarServidor = userId != null && !userId.isEmpty() && !"demo_user".equals(userId)
+                && !SupabaseConfig.SUPABASE_URL.contains("TU_PROYECTO");
+        mostrarLista(locales, consultarServidor, false);
+        if (!consultarServidor) return;
 
-        // Consultar desde Supabase
-        SupabaseClient.getInstance(this).getDbService()
-                .getDonacionesDonante("*,fundacion:fundaciones(nombre)",
-                        "eq." + userId, "fecha_registro.desc")
-                .enqueue(new Callback<List<DonacionSupabase>>() {
-                    @Override
-                    public void onResponse(Call<List<DonacionSupabase>> call,
-                                           Response<List<DonacionSupabase>> response) {
-                        if (response.isSuccessful() && response.body() != null) {
-                            List<Donacion> listaSupabase = new ArrayList<>();
-                            for (DonacionSupabase item : response.body()) {
-                                listaSupabase.add(item.toDonacion());
-                            }
-                            // También sumamos donaciones locales si las hubiera
-                            List<Donacion> listaFinal = new ArrayList<>(listaSupabase);
-                            for (Donacion d : DonacionesRepositorio.obtenerTodas(HistorialActivity.this)) {
-                                if (!contieneDonacion(listaFinal, d)) {
-                                    listaFinal.add(0, d);
-                                }
-                            }
-                            mostrarLista(listaFinal);
-                        } else {
-                            mostrarLista(DonacionesRepositorio.obtenerTodas(HistorialActivity.this));
-                        }
-                    }
+        consulta = SupabaseClient.getInstance(this).getDbService()
+                .getDonacionesDonante("*,fundacion:fundaciones(nombre)", "eq." + userId, "fecha_registro.desc");
+        consulta.enqueue(new Callback<List<DonacionSupabase>>() {
+            @Override
+            public void onResponse(Call<List<DonacionSupabase>> call, Response<List<DonacionSupabase>> response) {
+                if (isFinishing() || isDestroyed()) return;
+                if (!response.isSuccessful() || response.body() == null) {
+                    mostrarLista(locales, false, true);
+                    return;
+                }
 
-                    @Override
-                    public void onFailure(Call<List<DonacionSupabase>> call, Throwable t) {
-                        // En caso de fallo de red, mostrar datos locales
-                        mostrarLista(DonacionesRepositorio.obtenerTodas(HistorialActivity.this));
-                    }
-                });
+                List<Donacion> lista = new ArrayList<>();
+                for (DonacionSupabase item : response.body()) lista.add(item.toDonacion());
+                for (Donacion local : locales) {
+                    if (!lista.stream().anyMatch(remota -> mismosDatos(remota, local))) lista.add(local);
+                }
+                mostrarLista(lista, false, false);
+            }
+
+            @Override
+            public void onFailure(Call<List<DonacionSupabase>> call, Throwable error) {
+                if (!call.isCanceled() && !isFinishing() && !isDestroyed()) {
+                    mostrarLista(locales, false, true);
+                }
+            }
+        });
     }
 
-    private boolean contieneDonacion(List<Donacion> lista, Donacion objetivo) {
-        for (Donacion d : lista) {
-            if (d.getFecha().equals(objetivo.getFecha())
-                    && d.getTipo().equals(objetivo.getTipo())
-                    && d.getFundacion().equals(objetivo.getFundacion())) {
-                return true;
+    @Override
+    protected void onDestroy() {
+        if (consulta != null) consulta.cancel();
+        super.onDestroy();
+    }
+
+    private boolean mismosDatos(Donacion primera, Donacion segunda) {
+        return primera.getFecha().equals(segunda.getFecha())
+                && primera.getTipo().equals(segunda.getTipo())
+                && primera.getFundacion().equals(segunda.getFundacion());
+    }
+
+    private void priorizarReciente(List<Donacion> lista) {
+        if (reciente == null) return;
+        boolean recienteLocal = EstadoDonacion.GUARDADA_LOCAL.equals(reciente.getEstado());
+        for (int indice = 0; indice < lista.size(); indice++) {
+            Donacion donacion = lista.get(indice);
+            boolean filaLocal = EstadoDonacion.GUARDADA_LOCAL.equals(donacion.getEstado());
+            boolean coincide = reciente.getId() != null
+                    ? reciente.getId().equals(donacion.getId()) : mismosDatos(donacion, reciente);
+            if (recienteLocal == filaLocal && coincide) {
+                lista.add(0, lista.remove(indice));
+                return;
             }
         }
-        return false;
+        lista.add(0, reciente);
     }
 
-    private void mostrarLista(List<Donacion> lista) {
+    private void mostrarLista(List<Donacion> datos, boolean cargando, boolean error) {
+        List<Donacion> lista = new ArrayList<>(datos);
+        lista.sort(Comparator.comparingLong((Donacion d) -> HistorialFormato.instante(d.getFecha())).reversed());
+        priorizarReciente(lista);
         contenedorDonaciones.removeAllViews();
 
-        int total = lista != null ? lista.size() : 0;
-        txtTotalDonaciones.setText(total + (total == 1 ? " donación" : " donaciones"));
+        TextView contador = findViewById(R.id.txtTotalDonaciones);
+        contador.setText(getResources().getQuantityString(
+                R.plurals.historial_contador, lista.size(), lista.size()));
+        contador.setContentDescription(getString(R.string.historial_total, lista.size()));
+        contador.setVisibility(cargando ? View.GONE : View.VISIBLE);
+        findViewById(R.id.historialCargando).setVisibility(cargando ? View.VISIBLE : View.GONE);
+        TextView vacio = findViewById(R.id.contenedorVacio);
+        vacio.setVisibility(!cargando && lista.isEmpty() ? View.VISIBLE : View.GONE);
+        vacio.setText(error ? R.string.historial_error : R.string.historial_vacio);
 
-        if (lista == null || lista.isEmpty()) {
-            contenedorVacio.setVisibility(View.VISIBLE);
-            return;
+        Map<String, List<Donacion>> porDia = new LinkedHashMap<>();
+        for (Donacion donacion : lista) {
+            String dia = HistorialFormato.dia(donacion.getFecha());
+            porDia.computeIfAbsent(dia, clave -> new ArrayList<>()).add(donacion);
         }
-
-        contenedorVacio.setVisibility(View.GONE);
-
-        for (int i = 0; i < lista.size(); i++) {
-            Donacion donacion = lista.get(i);
-            crearTarjeta(donacion, i + 1);
+        for (Map.Entry<String, List<Donacion>> grupo : porDia.entrySet()) {
+            mostrarGrupo(grupo.getKey(), grupo.getValue());
         }
     }
 
-    private void crearTarjeta(Donacion d, int numero) {
-        LinearLayout tarjeta = new LinearLayout(this);
-        tarjeta.setOrientation(LinearLayout.VERTICAL);
-        tarjeta.setPadding(dp(16), dp(16), dp(16), dp(16));
-        tarjeta.setBackgroundResource(R.drawable.bg_card);
-
-        LinearLayout.LayoutParams parametros = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        parametros.setMargins(0, 0, 0, dp(15));
-        tarjeta.setLayoutParams(parametros);
-        tarjeta.setElevation(dp(2));
-
-        // NÚMERO Y ESTADO
-        LinearLayout encabezado = new LinearLayout(this);
-        encabezado.setOrientation(LinearLayout.HORIZONTAL);
-        encabezado.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView titulo = crearTexto(
-                "Donación #" + String.format("%03d", numero),
-                17,
-                "#0B8E83",
-                true
-        );
-        encabezado.addView(titulo, new LinearLayout.LayoutParams(0, -2, 1));
-
-        TextView estado = crearTexto(
-                d.getEstado(),
-                12,
-                colorEstado(d.getEstado()),
-                true
-        );
-        encabezado.addView(estado);
-        tarjeta.addView(encabezado);
-
-        // INFORMACIÓN DEL OBJETO
-        agregarTexto(tarjeta, "Objeto: " + d.getTipo(), 16, "#102B32", true);
-        agregarTexto(tarjeta, "Categoría: " + d.getCategoria(), 14, "#586A6E", false);
-        agregarTexto(tarjeta, "Descripción: " + d.getDescripcion(), 14, "#586A6E", false);
-        agregarTexto(tarjeta, "Cantidad: " + d.getCantidad() + " " + d.getUnidad(), 14, "#586A6E", false);
-        agregarTexto(tarjeta, "Condición: " + d.getCondicion(), 14, "#586A6E", false);
-
-        // FUNDACIÓN DESTINATARIA
-        agregarTexto(tarjeta, "Fundación destinataria", 15, "#102B32", true);
-        agregarTexto(tarjeta, d.getFundacion(), 17, "#0B8E83", true);
-
-        // ENTREGA Y FECHA
-        agregarTexto(tarjeta, "Entrega: " + d.getEntrega(), 13, "#586A6E", false);
-        agregarTexto(tarjeta, "Fecha: " + d.getFecha(), 13, "#586A6E", false);
-
-        contenedorDonaciones.addView(tarjeta);
-    }
-
-    private void agregarTexto(LinearLayout contenedor, String contenido, int tamano, String color, boolean negrita) {
-        TextView texto = crearTexto(contenido, tamano, color, negrita);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.topMargin = dp(9);
-        texto.setLayoutParams(params);
-        contenedor.addView(texto);
-    }
-
-    private TextView crearTexto(String contenido, int tamano, String color, boolean negrita) {
-        TextView texto = new TextView(this);
-        texto.setText(contenido);
-        texto.setTextSize(tamano);
-        texto.setTextColor(Color.parseColor(color));
-        if (negrita) {
-            texto.setTypeface(null, Typeface.BOLD);
+    private void mostrarGrupo(String dia, List<Donacion> donaciones) {
+        View seccion = getLayoutInflater().inflate(R.layout.grupo_historial_dia, contenedorDonaciones, false);
+        TextView titulo = seccion.findViewById(R.id.historialDia);
+        titulo.setText(dia.isEmpty() ? getString(R.string.historial_sin_fecha)
+                : HistorialFormato.encabezadoDia(dia));
+        LinearLayout filas = seccion.findViewById(R.id.historialFilas);
+        for (Donacion donacion : donaciones) {
+            if (filas.getChildCount() > 0) {
+                getLayoutInflater().inflate(R.layout.separador_historial_donacion, filas, true);
+            }
+            crearFila(filas, donacion);
         }
-        return texto;
+        contenedorDonaciones.addView(seccion);
     }
 
-    private int dp(int valor) {
-        return (int) (valor * getResources().getDisplayMetrics().density);
-    }
-
-    private String colorEstado(String estado) {
-        if (EstadoDonacion.ACEPTADA.equals(estado)) return "#0B8E83";
-        if (EstadoDonacion.RECHAZADA.equals(estado)) return "#C53030";
-        if (EstadoDonacion.EN_REVISION.equals(estado)) return "#F45A3A";
-        return "#9A6700";
+    private void crearFila(LinearLayout filas, Donacion donacion) {
+        View tarjeta = getLayoutInflater().inflate(R.layout.item_historial_donacion, filas, false);
+        HistorialFormato.enlazarResumen(tarjeta, donacion);
+        TextView fundacion = tarjeta.findViewById(R.id.historialFundacion);
+        fundacion.setText(HistorialFormato.texto(this, donacion.getFundacion()));
+        TextView fecha = tarjeta.findViewById(R.id.historialFecha);
+        String hora = HistorialFormato.hora(donacion.getFecha());
+        fecha.setText(hora);
+        fecha.setVisibility(hora.isEmpty() ? View.GONE : View.VISIBLE);
+        TextView entrega = tarjeta.findViewById(R.id.historialEntrega);
+        entrega.setText(donacion.getEntrega());
+        entrega.setVisibility(donacion.getEntrega().isEmpty() ? View.GONE : View.VISIBLE);
+        tarjeta.setOnClickListener(v -> startActivity(new Intent(this, DetalleDonacionActivity.class)
+                .putExtra(DetalleDonacionActivity.EXTRA_DONACION, donacion)));
+        filas.addView(tarjeta);
     }
 }

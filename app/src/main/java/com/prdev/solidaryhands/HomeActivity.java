@@ -1,6 +1,8 @@
 package com.prdev.solidaryhands;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -8,7 +10,10 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -16,9 +21,12 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.PagerSnapHelper;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.bumptech.glide.Glide;
 import com.google.android.material.navigation.NavigationView;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.prdev.solidaryhands.adapters.FundacionAdapter;
 import com.prdev.solidaryhands.models.Fundacion;
 import com.prdev.solidaryhands.network.SessionManager;
@@ -37,7 +45,7 @@ public class HomeActivity extends AppCompatActivity {
     private DrawerLayout drawerLayout;
     private NavigationView navView;
     private Button btnDonar, btnHistorial, btnNecesidades;
-    private ImageButton btnMenu, btnPerfil;
+    private ImageButton btnMenu;
     private EditText edtBuscar;
     private TextView txtSaludo;
     private ProgressBar progresoFundaciones;
@@ -55,7 +63,7 @@ public class HomeActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_home);
-        UiInsets.aplicar(this, R.id.homeHeader, R.id.homeBottomNav, false, true);
+        UiInsets.aplicar(this, R.id.homeStatusBar, R.id.homeBottomNav, false, true);
 
         sessionManager = SessionManager.getInstance(this);
 
@@ -66,7 +74,6 @@ public class HomeActivity extends AppCompatActivity {
         btnHistorial = findViewById(R.id.btnHistorial);
         btnNecesidades = findViewById(R.id.btnNecesidades);
         btnMenu = findViewById(R.id.btnMenu);
-        btnPerfil = findViewById(R.id.btnPerfil);
         edtBuscar = findViewById(R.id.edtBuscar);
         txtSaludo = findViewById(R.id.txtSaludo);
         progresoFundaciones = findViewById(R.id.progresoFundaciones);
@@ -82,6 +89,7 @@ public class HomeActivity extends AppCompatActivity {
         );
         fundacionAdapter = new FundacionAdapter(this, listaFundaciones);
         recyclerFundaciones.setAdapter(fundacionAdapter);
+        new PagerSnapHelper().attachToRecyclerView(recyclerFundaciones);
 
         // CONFIGURAR NAVIGATION DRAWER
         configurarDrawer();
@@ -106,10 +114,11 @@ public class HomeActivity extends AppCompatActivity {
             }
         });
 
-        btnPerfil.setOnClickListener(v -> {
-            Intent intent = new Intent(HomeActivity.this, PerfilActivity.class);
-            startActivity(intent);
-        });
+        findViewById(R.id.homeClothesTip).setOnClickListener(v ->
+                mostrarConsejo(R.string.home_clothes_title, R.string.home_clothes_tip));
+        findViewById(R.id.homeFoodTip).setOnClickListener(v ->
+                mostrarConsejo(R.string.home_food_title, R.string.home_food_tip));
+        mostrarHistorias();
 
         // La barra inferior replica las rutas principales sin quitar el menú lateral.
         findViewById(R.id.btnNavInicio).setOnClickListener(v ->
@@ -128,9 +137,7 @@ public class HomeActivity extends AppCompatActivity {
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                if (fundacionAdapter != null) {
-                    fundacionAdapter.filtrar(s.toString());
-                }
+                filtrarFundaciones();
             }
 
             @Override
@@ -150,9 +157,61 @@ public class HomeActivity extends AppCompatActivity {
 
     private void actualizarSaludo() {
         if (txtSaludo != null && sessionManager != null) {
-            String nombre = sessionManager.getUserName();
-            txtSaludo.setText("Hola, " + (nombre.isEmpty() ? "amigo solidario" : nombre) + " 👋");
+            String nombre = sessionManager.getUserName().trim();
+            String primerNombre = nombre.isEmpty()
+                    ? getString(R.string.home_guest_name)
+                    : nombre.split("\\s+", 2)[0];
+            txtSaludo.setText(getString(R.string.home_greeting, primerNombre));
         }
+    }
+
+    private void mostrarConsejo(int titulo, int mensaje) {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(titulo)
+                .setMessage(mensaje)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    private void mostrarHistorias() {
+        LinearLayout lista = findViewById(R.id.homeStoriesList);
+        for (HistoriasInicio.Historia historia : HistoriasInicio.VIDEOS) {
+            String id = FundacionContenido.extraerIdYoutube(historia.enlace);
+            if (id == null) continue;
+
+            String enlace = historia.enlace.startsWith("https://www.youtube.com/shorts/")
+                    ? "https://www.youtube.com/shorts/" + id
+                    : "https://www.youtube.com/watch?v=" + id;
+            View tarjeta = getLayoutInflater().inflate(R.layout.item_historia_inicio, lista, false);
+            TextView titulo = tarjeta.findViewById(R.id.homeStoryTitle);
+            titulo.setText(historia.titulo);
+            ImageView portada = tarjeta.findViewById(R.id.homeStoryThumbnail);
+            Glide.with(this)
+                    .load(FundacionContenido.miniaturaYoutube(enlace))
+                    .placeholder(android.R.drawable.ic_media_play)
+                    .error(android.R.drawable.ic_media_play)
+                    .into(portada);
+            tarjeta.setOnClickListener(v -> abrirHistoria(enlace));
+            lista.addView(tarjeta);
+        }
+        findViewById(R.id.homeStoriesEmpty)
+                .setVisibility(lista.getChildCount() == 0 ? View.VISIBLE : View.GONE);
+    }
+
+    private void abrirHistoria(String enlace) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(enlace)));
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, R.string.home_story_open_error, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void filtrarFundaciones() {
+        fundacionAdapter.filtrar(edtBuscar.getText().toString());
+        recyclerFundaciones.scrollToPosition(0);
+        boolean buscando = progresoFundaciones.getVisibility() == View.VISIBLE;
+        txtSinFundaciones.setVisibility(
+                !buscando && fundacionAdapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
     }
 
     private void configurarDrawer() {
@@ -173,9 +232,9 @@ public class HomeActivity extends AppCompatActivity {
                 Toast.makeText(this, "No tienes notificaciones pendientes", Toast.LENGTH_SHORT).show();
             } else if (id == R.id.nav_fundaciones) {
                 drawerLayout.closeDrawer(GravityCompat.START);
-                if (recyclerFundaciones != null) {
-                    recyclerFundaciones.smoothScrollToPosition(0);
-                }
+                ScrollView scroll = findViewById(R.id.homeScroll);
+                View titulo = findViewById(R.id.homeFoundationsTitle);
+                scroll.smoothScrollTo(0, ((View) titulo.getParent()).getTop() + titulo.getTop());
             } else if (id == R.id.nav_perfil) {
                 drawerLayout.closeDrawer(GravityCompat.START);
                 Intent intent = new Intent(HomeActivity.this, PerfilActivity.class);
@@ -223,6 +282,7 @@ public class HomeActivity extends AppCompatActivity {
                             listaFundaciones.clear();
                             listaFundaciones.addAll(response.body());
                             fundacionAdapter.actualizarDatos(listaFundaciones);
+                            filtrarFundaciones();
                         } else {
                             // Si la base de datos aún no tiene registros o retorna vacío, cargamos datos por defecto
                             cargarFundacionesLocalesPorDefecto();
@@ -265,6 +325,7 @@ public class HomeActivity extends AppCompatActivity {
                 null, null, null
         ));
         fundacionAdapter.actualizarDatos(listaFundaciones);
+        filtrarFundaciones();
     }
 
     private void cerrarSesion() {

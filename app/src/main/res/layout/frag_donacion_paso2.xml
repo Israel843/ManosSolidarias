@@ -1,11 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:fillViewport="true">
-
-    <LinearLayout
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
@@ -99,7 +93,7 @@
             android:drawableStart="@android:drawable/ic_dialog_info"
             android:drawablePadding="10dp"
             android:padding="14dp"
-            android:text="Usa buena luz y un fondo limpio."
+            android:text="Agrega fotos frontal, trasera y de detalle. La cuarta es opcional."
             android:textColor="@color/text_primary"
             android:textSize="13sp" />
 
@@ -108,8 +102,10 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
             android:orientation="horizontal">
-            <Button android:id="@+id/btnAnterior2" android:layout_width="0dp" android:layout_height="54dp" android:layout_marginEnd="6dp" android:layout_weight="1" android:background="@drawable/bg_button_outline" android:backgroundTint="@null" android:text="Regresar" android:textAllCaps="false" android:textColor="@color/sh_primary" android:textStyle="bold" />
             <Button android:id="@+id/btnSiguiente2" android:layout_width="0dp" android:layout_height="54dp" android:layout_marginStart="6dp" android:layout_weight="1.5" android:background="@drawable/bg_button" android:backgroundTint="@null" android:text="Analizar imágenes" android:textAllCaps="false" android:textColor="@color/white" android:textStyle="bold" />
         </LinearLayout>
+
+        <TextView android:id="@+id/resumenIA" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textColor="@color/text_primary" android:accessibilityLiveRegion="polite"/>
+        <Button android:id="@+id/verDetallesIA" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:text="Ver detalles" android:textAllCaps="false" android:visibility="gone"/>
+        <TextView android:id="@+id/detallesIA" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="12dp" android:lineSpacingExtra="3dp" android:background="@drawable/bg_surface_soft" android:textColor="@color/text_primary" android:visibility="gone"/>
     </LinearLayout>
-</ScrollView>

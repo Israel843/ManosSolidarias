@@ -54,6 +54,7 @@ dependencies {
     // Red neuronal local (TensorFlow Lite) + respaldo ML Kit
     implementation(libs.tensorflow.lite)
     implementation(libs.mlkit.image.labeling)
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 
     // Miniaturas de los videos de YouTube
     implementation(libs.glide)

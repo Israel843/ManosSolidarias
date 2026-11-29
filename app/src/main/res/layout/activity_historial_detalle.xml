@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/historialScreen"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/bg_donacion_footer" android:orientation="vertical">
+    <include layout="@layout/historial_encabezado" />
+
+    <ScrollView android:id="@+id/historialScroll"
+        android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:fillViewport="true">
+        <LinearLayout
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:paddingHorizontal="16dp"
+            android:paddingTop="14dp" android:paddingBottom="20dp">
+
+            <LinearLayout
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp" android:background="@drawable/bg_card"
+                android:orientation="vertical" android:padding="12dp">
+                <ImageView
+                    android:id="@+id/historialPortada"
+                    android:layout_width="match_parent" android:layout_height="168dp"
+                    android:layout_marginBottom="12dp" android:background="@drawable/bg_surface_soft"
+                    android:clipToOutline="true" android:scaleType="fitCenter"
+                    android:contentDescription="@string/historial_foto_objeto"
+                    android:visibility="gone" />
+                <LinearLayout
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical" android:orientation="horizontal">
+                    <ImageView
+                        android:id="@+id/historialIcono"
+                        android:layout_width="48dp" android:layout_height="48dp"
+                        android:layout_marginEnd="12dp"
+                        android:background="@drawable/bg_coral_soft" android:contentDescription="@null"
+                        android:padding="11dp" />
+                    <LinearLayout
+                        android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:orientation="vertical">
+                        <LinearLayout
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:gravity="top" android:orientation="horizontal">
+                            <TextView android:id="@+id/historialObjeto" android:layout_width="0dp"
+                                android:layout_height="wrap_content" android:layout_weight="1"
+                                android:textColor="@color/home_ink" android:textSize="19sp" android:textStyle="bold" />
+                            <TextView android:id="@+id/historialEstado" android:layout_width="wrap_content"
+                                android:layout_height="wrap_content" android:layout_marginStart="6dp"
+                                android:gravity="center" android:maxWidth="100dp"
+                                android:paddingHorizontal="8dp" android:paddingVertical="3dp"
+                                android:textSize="12sp" android:textStyle="bold" />
+                        </LinearLayout>
+                        <TextView android:id="@+id/historialCantidad" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:layout_marginTop="3dp"
+                            android:textColor="@color/home_ink" android:textSize="14sp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp" android:background="@drawable/bg_card"
+                android:orientation="vertical" android:padding="14dp">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/historial_destino" android:textColor="@color/home_ink"
+                    android:textSize="18sp" android:textStyle="bold" />
+                <LinearLayout
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical" android:orientation="horizontal"
+                    android:paddingVertical="10dp">
+                    <ImageView
+                        android:layout_width="36dp" android:layout_height="36dp"
+                        android:background="@drawable/bg_surface_soft" android:contentDescription="@null"
+                        android:padding="8dp" android:scaleType="fitCenter" android:src="@drawable/ic_home_community" />
+                    <LinearLayout
+                        android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:text="@string/historial_fundacion" android:textColor="@color/text_secondary"
+                            android:textSize="13sp" />
+                        <TextView android:id="@+id/historialFundacion" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:layout_marginTop="2dp"
+                            android:textColor="@color/home_ink" android:textSize="15sp" android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+                <View android:layout_width="match_parent" android:layout_height="1dp"
+                    android:layout_marginStart="48dp" android:background="@color/divider"
+                    android:importantForAccessibility="no" />
+                <LinearLayout
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical" android:orientation="horizontal"
+                    android:paddingVertical="10dp">
+                    <ImageView
+                        android:layout_width="36dp" android:layout_height="36dp"
+                        android:background="@drawable/bg_surface_soft" android:contentDescription="@null"
+                        android:padding="8dp" android:scaleType="fitCenter" android:src="@drawable/ic_historial_ubicacion" />
+                    <LinearLayout
+                        android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:text="@string/historial_entrega" android:textColor="@color/text_secondary"
+                            android:textSize="13sp" />
+                        <TextView android:id="@+id/historialEntrega" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:layout_marginTop="2dp"
+                            android:textColor="@color/home_ink" android:textSize="15sp" android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+                <View android:layout_width="match_parent" android:layout_height="1dp"
+                    android:layout_marginStart="48dp" android:background="@color/divider"
+                    android:importantForAccessibility="no" />
+                <LinearLayout
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical" android:orientation="horizontal"
+                    android:paddingVertical="10dp">
+                    <ImageView
+                        android:layout_width="36dp" android:layout_height="36dp"
+                        android:background="@drawable/bg_surface_soft" android:contentDescription="@null"
+                        android:padding="8dp" android:scaleType="fitCenter" android:src="@drawable/ic_calendar" />
+                    <LinearLayout
+                        android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:text="@string/historial_fecha" android:textColor="@color/text_secondary"
+                            android:textSize="13sp" />
+                        <TextView android:id="@+id/historialFecha" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:layout_marginTop="2dp"
+                            android:textColor="@color/home_ink" android:textSize="15sp" android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:background="@drawable/bg_card" android:orientation="vertical" android:padding="14dp">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/historial_sobre" android:textColor="@color/home_ink"
+                    android:textSize="18sp" android:textStyle="bold" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="11dp" android:text="@string/historial_condicion"
+                    android:textColor="@color/text_secondary" android:textSize="13sp" />
+                <TextView android:id="@+id/historialCondicion" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textColor="@color/home_ink"
+                    android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:id="@+id/historialDescripcion" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                    android:textColor="@color/home_ink" android:textSize="15sp" />
+                <LinearLayout android:id="@+id/historialAnalisis" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                    android:orientation="vertical" android:visibility="gone">
+                    <Button android:id="@+id/historialVerAnalisis" style="?attr/borderlessButtonStyle"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:background="@drawable/bg_surface_soft" android:backgroundTint="@null"
+                        android:foreground="?attr/selectableItemBackground" android:gravity="start|center_vertical"
+                        android:minHeight="48dp" android:paddingHorizontal="12dp"
+                        android:text="@string/historial_ver_analisis" android:textAllCaps="false"
+                        android:textColor="@color/home_petrol" />
+                    <TextView android:id="@+id/historialAnalisisTexto" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                        android:textColor="@color/text_secondary" android:textSize="14sp"
+                        android:visibility="gone" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>
