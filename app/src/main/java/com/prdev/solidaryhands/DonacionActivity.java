@@ -11,6 +11,7 @@ import android.widget.*;
 import android.graphics.Bitmap;
 
 import com.bumptech.glide.Glide;
+import com.prdev.solidaryhands.ai.ColorExtractor;
 import com.prdev.solidaryhands.ai.DonationScorer;
 import com.prdev.solidaryhands.ai.ScoreResult;
 import com.prdev.solidaryhands.models.EstadoDonacion;
@@ -632,7 +633,7 @@ public class DonacionActivity extends Activity {
                 return;
             }
 
-            // 2) Pasarlas por la red neuronal
+            // 2) Analizarlas con Google ML Kit
             runOnUiThread(() -> {
                 if (idActual != analisisId || isFinishing()) return;
 
@@ -683,35 +684,35 @@ public class DonacionActivity extends Activity {
 
     private void aplicarSugerencias(ScoreResult r) {
         fotosAnalizadas = true;
-        String sugerencia = r.objetoDetectado + (r.colorDetectado.isEmpty() ? "." :
-                " de color " + r.colorDetectado.toLowerCase(Locale.ROOT) + ".");
+        String sugerencia = ColorExtractor.formatObjectWithColor(r.objetoDetectado, r.colorDetectado);
         String calidad = "Calidad de fotos · " + formatoPuntaje(r.calidadFotos) + "/10\n" + r.detalleCalidad;
         String color = r.colorDetectado.isEmpty() ? "" : "\nColor predominante · " + r.colorDetectado;
+        String rawInfo = r.etiquetasRaw.isEmpty() ? "" : "\nEtiquetas ML Kit · " + r.etiquetasRaw;
         if (r.puedeSugerir()) {
             if (edtTipoObjeto.length() == 0) edtTipoObjeto.setText(tipoIA = r.objetoDetectado);
-            if (edtDescripcion.length() == 0) edtDescripcion.setText(descripcionIA = sugerencia);
+            if (edtDescripcion.length() == 0 && !sugerencia.isEmpty()) edtDescripcion.setText(descripcionIA = sugerencia);
             if (spnCategoria.getSelectedItemPosition() == 0 && r.categoriaDetectada != null) {
                 categoriaIA = "Otros";
                 for (int i = 1; i < spnCategoria.getCount(); i++) {
                     String opcion = spnCategoria.getItemAtPosition(i).toString();
-                    if (r.categoriaDetectada.equals(DonationScorer.mapearCategoria(opcion))) {
+                    if (opcion.equalsIgnoreCase(r.categoriaDetectada)) {
                         categoriaIA = opcion;
                         break;
                     }
                 }
                 seleccionarSpinner(spnCategoria, categoriaIA);
             }
-            String fuente = r.identificadoPorEtiqueta ? "Texto de la etiqueta"
-                    : "Confianza visual · " + Math.round(100 * r.confianzaObjeto) + " %";
+            String fuente = r.identificadoPorEtiqueta ? "Texto de la etiqueta (ML Kit)"
+                    : "Google ML Kit · " + Math.round(100 * r.confianzaObjeto) + " %";
             mostrarResumen("Posible " + r.objetoDetectado + " · Fotos " + formatoPuntaje(r.calidadFotos)
-                    + "/10", calidad + "\nReconocimiento · " + fuente + color);
+                    + "/10", calidad + "\nReconocimiento · " + fuente + color + rawInfo);
         } else {
             if (edtDescripcion.length() == 0 && !r.colorDetectado.isEmpty()) {
                 edtDescripcion.setText(descripcionIA = "Color predominante: " + r.colorDetectado.toLowerCase(Locale.ROOT) + ".");
             }
             mostrarResumen("Objeto por confirmar · Fotos " + formatoPuntaje(r.calidadFotos) + "/10",
-                    calidad + "\nReconocimiento · Sin identificación fiable" + color
-                            + "\nPrueba una foto de la etiqueta o toma otra vista del objeto.");
+                    calidad + "\nReconocimiento · Sin identificación fiable" + color + rawInfo
+                            + "\nPrueba una foto más cercana o en fondo blanco liso.");
         }
     }
 

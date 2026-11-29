@@ -32,7 +32,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
-    // Necesario para que el modelo de la red neuronal (.tflite) no se comprima dentro del APK
+    // Necesario para que el modelo local (.tflite) de 1000 objetos no se comprima en el APK
     androidResources {
         noCompress += "tflite"
     }
@@ -51,10 +51,12 @@ dependencies {
     implementation(libs.okhttp.logging)
     implementation(libs.gson)
 
-    // Red neuronal local (TensorFlow Lite) + respaldo ML Kit
+    // Motor híbrido local: clasificador de 1000 objetos + Google ML Kit (etiquetas, detección de objeto, OCR y códigos)
     implementation(libs.tensorflow.lite)
     implementation(libs.mlkit.image.labeling)
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:object-detection:17.0.2")
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
 
     // Miniaturas de los videos de YouTube
     implementation(libs.glide)

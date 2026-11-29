@@ -25,8 +25,10 @@ public class ScoreResult implements java.io.Serializable {
     public boolean identificadoPorEtiqueta;
 
     public boolean puedeSugerir() {
-        return identificadoPorEtiqueta || ((confianzaObjeto >= 0.5f || (confianzaObjeto >= 0.30f && vistasCoincidentes >= 2)) && categoriaDetectada != null
-                && !"Objetos Varios".equals(categoriaDetectada) && !objetoDetectado.isEmpty());
+        return identificadoPorEtiqueta || ((confianzaObjeto >= 0.5f || (confianzaObjeto >= 0.30f && vistasCoincidentes >= 2))
+                && categoriaDetectada != null
+                && !"Objetos Varios".equals(categoriaDetectada)
+                && !objetoDetectado.isEmpty());
     }
 
     /** true si la red neuronal puede reconocer la categoría que eligió el usuario. */
@@ -48,4 +50,5 @@ public class ScoreResult implements java.io.Serializable {
 
     public String detalleCalidad = "";
     public String detalleObjeto = "";
+    public String etiquetasRaw = "";
 }

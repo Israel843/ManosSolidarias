@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.os.Handler;
 import android.os.Looper;
+
 import com.google.android.gms.tasks.Tasks;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.TextRecognition;
@@ -11,26 +12,21 @@ import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Evalúa una donación usando la red neuronal (TFLite) y le da una puntuación de 0 a 10.
- *
- * Cómo se calcula:
- *  1) Calidad de fotos (35%): nitidez + iluminación de todas las fotos.
- *  2) Puntuación del objeto (65%):
- *       - La red neuronal clasifica cada foto en 12 tipos de objeto.
- *       - Se mide cuánta probabilidad cae en la categoría que eligió el usuario.
- *       - Se combina con la condición declarada (Nuevo, Muy bien, Bueno, Usado).
- *
- * Nota: la red neuronal reconoce QUÉ objeto es (12 clases), no mide el desgaste.
- * Para las categorías que no reconoce (Alimentos, Higiene, Otros) se evalúan
- * solo la calidad de fotos y la condición declarada.
+ * Evalúa una donación usando un motor híbrido 100% local:
+ *  - Clasificador de 1000 objetos en español (object_classifier_v2.tflite)
+ *  - Google ML Kit Image Labeling (categorías amplias y respaldo)
+ *  - Google ML Kit Text Recognition (OCR para calculadora, cargador, marcas)
+ *  - Extractor de color predominante (ColorExtractor)
  */
 public class DonationScorer {
 
@@ -71,6 +67,8 @@ public class DonationScorer {
     private ScoreResult compute(List<Bitmap> fotos, String categoriaDeclarada, String condicionDeclarada) {
         long inicio = System.currentTimeMillis();
         ScoreResult r = new ScoreResult();
+        boolean usoV2 = tflite.isAvailable();
+        r.motor = usoV2 ? "Híbrido (1000 objetos + ML Kit)" : "Google ML Kit";
 
         // ---------- 1) Calidad de fotos ----------
         float sumaCalidad = 0f;
@@ -89,94 +87,124 @@ public class DonationScorer {
         float brilloMedio = fotos.isEmpty() ? 0f : sumaBrillo / fotos.size();
         r.detalleCalidad = describirCalidad(r.calidadFotos, minNitidez, brilloMedio);
 
-        // ---------- 2) Red neuronal (V1 + V2) ----------
-        String categoriaRed = mapearCategoria(categoriaDeclarada);
-        r.categoriaReconocible = categoriaRed != null;
+        // ---------- 2) Reconocimiento híbrido (V2 1000 clases + Google ML Kit) ----------
+        boolean sinCategoriaPrevia = categoriaDeclarada == null
+                || categoriaDeclarada.trim().isEmpty()
+                || categoriaDeclarada.startsWith("Seleccionar");
+        r.categoriaReconocible = true;
 
-        Map<String, Float> probPorClase = new LinkedHashMap<>();          // etiqueta -> prob
-        Map<String, String> categoriaPorEtiqueta = new HashMap<>();       // etiqueta -> categoria
-        Map<String, Integer> vistasPorEtiqueta = new HashMap<>();
-        float recoAcum = 0f;
+        Map<String, Float> probEspecificos = new LinkedHashMap<>();
+        Map<String, Float> probGenericos = new LinkedHashMap<>();
+        Map<String, String> categoriaPorObjeto = new HashMap<>();
+        Map<String, Float> probPorCategoria = new LinkedHashMap<>();
+        Map<String, Integer> vistasPorObjeto = new HashMap<>();
+        Map<String, Float> rawLabelsMap = new LinkedHashMap<>();
+
         float pesoAcum = 0f;
-        boolean usoTflite = tflite.isAvailable();
-        r.motor = usoTflite ? "Red Neuronal V1 + V2" : "Respaldo ML Kit";
+        float masaCategoriaDeclarada = 0f;
+        Bitmap primerRecorte = null;
 
         for (int i = 0; i < fotos.size(); i++) {
             float peso = PESOS_FOTO[Math.min(i, PESOS_FOTO.length - 1)];
             Bitmap foto = fotos.get(i);
-            float reco;
+            Bitmap recorte = ObjectCropper.cropMainObject(foto);
+            if (i == 0) {
+                primerRecorte = recorte;
+            }
+            pesoAcum += peso;
+            Set<String> vistosEnEstaFoto = new HashSet<>();
 
-            if (usoTflite) {
-                List<PredictionResult.Candidate> v1 = tflite.classifyTopK(foto, 12);
-                List<PredictionResult.Candidate> v2 = tflite.classifyGeneral(foto, 1000);
-
-                String primera = v1.isEmpty() ? null : v1.get(0).label;
-                if (primera != null) vistasPorEtiqueta.merge(primera, 1, Integer::sum);
-                if (!v2.isEmpty() && !v2.get(0).label.equals(primera)) {
-                    vistasPorEtiqueta.merge(v2.get(0).label, 1, Integer::sum);
-                }
-                float m1 = 0f, m2 = 0f;
-                for (PredictionResult.Candidate c : v1) {
-                    probPorClase.merge(c.label, c.confidence * peso, Float::sum);
-                    categoriaPorEtiqueta.put(c.label, c.category);
-                    if (categoriaRed != null && categoriaRed.equals(c.category)) m1 += c.confidence;
-                }
-                for (PredictionResult.Candidate c : v2) {
-                    if (c.confidence >= 0.02f) {
-                        probPorClase.merge(c.label, c.confidence * peso, Float::sum);
-                        categoriaPorEtiqueta.put(c.label, c.category);
+            // 2a) Modelo local de 1000 objetos en español sobre el objeto recortado
+            if (usoV2) {
+                List<PredictionResult.Candidate> v2 = tflite.classifyGeneral(recorte, 5);
+                for (int k = 0; k < v2.size(); k++) {
+                    PredictionResult.Candidate c = v2.get(k);
+                    if (c.confidence < 0.08f) continue;
+                    // Multiplicador suave para que las probabilidades de 1000 clases sean comparables con ML Kit
+                    float scoreAjustado = Math.min(1f, c.confidence * 1.6f);
+                    if (k < 2) {
+                        rawLabelsMap.merge("V2:" + c.label, c.confidence, Math::max);
                     }
-                    if (categoriaRed != null && categoriaRed.equals(c.category)) m2 += c.confidence;
+                    boolean esOtros = "Otros".equals(c.category);
+                    Map<String, Float> destino = esOtros ? probGenericos : probEspecificos;
+                    destino.merge(c.label, scoreAjustado * peso, Float::sum);
+                    categoriaPorObjeto.putIfAbsent(c.label, c.category);
+                    probPorCategoria.merge(c.category, scoreAjustado * peso, Float::sum);
+                    if (k < 3 && c.confidence >= 0.10f && vistosEnEstaFoto.add(c.label)) {
+                        vistasPorObjeto.merge(c.label, 1, Integer::sum);
+                    }
+                    if (!sinCategoriaPrevia && categoriaDeclarada.equals(c.category)) {
+                        masaCategoriaDeclarada += scoreAjustado * peso;
+                    }
                 }
-
-                // Se queda con el mejor de los dos modelos
-                reco = Math.max(Math.min(1f, m1 / 0.70f), Math.min(1f, m2 / 0.45f));
-
-                // Veto: si el V2 esta seguro de que es OTRA cosa, se castiga
-                if (!v2.isEmpty() && categoriaRed != null
-                        && v2.get(0).confidence >= 0.5f
-                        && !categoriaRed.equals(v2.get(0).category)
-                        && !"Objetos Varios".equals(v2.get(0).category)) {
-                    reco *= 0.4f;
-                }
-            } else {
-                // Respaldo ML Kit (igual que antes)
-                float masa = 0f;
-                for (PredictionResult.Candidate c : mlKit.classifySync(foto)) {
-                    probPorClase.merge(c.label, c.confidence * peso, Float::sum);
-                    categoriaPorEtiqueta.put(c.label, c.category);
-                    if (categoriaRed != null && categoriaRed.equals(c.category)) masa += c.confidence;
-                }
-                reco = Math.min(1f, masa / 0.70f);
             }
 
-            recoAcum += reco * peso;
-            pesoAcum += peso;
-        }
-        float recoMedia = pesoAcum > 0 ? recoAcum / pesoAcum : 0f;
+            // 2b) Google ML Kit Image Labeling sobre el objeto recortado
+            List<MlKitFallbackAnalyzer.RecognizedItem> items = mlKit.analyzeSync(recorte);
+            for (MlKitFallbackAnalyzer.RecognizedItem item : items) {
+                rawLabelsMap.merge(item.rawLabel, item.confidence, Math::max);
+                Map<String, Float> destino = item.isGeneric ? probGenericos : probEspecificos;
+                destino.merge(item.objectName, item.confidence * peso, Float::sum);
+                categoriaPorObjeto.put(item.objectName, item.formCategory);
+                probPorCategoria.merge(item.formCategory, item.confidence * peso, Float::sum);
+                if (vistosEnEstaFoto.add(item.objectName)) {
+                    vistasPorObjeto.merge(item.objectName, 1, Integer::sum);
+                }
 
-        // Mejor objeto detectado (promedio ponderado entre fotos)
-        String mejorClave = null;
+                if (!sinCategoriaPrevia && categoriaDeclarada.equals(item.formCategory)) {
+                    masaCategoriaDeclarada += item.confidence * peso;
+                }
+            }
+
+            if (i > 0 && recorte != null && recorte != foto && !recorte.isRecycled()) {
+                recorte.recycle();
+            }
+        }
+        r.etiquetasRaw = formatearEtiquetasRaw(rawLabelsMap);
+
+        // Elegir el mejor objeto: priorizar etiquetas específicas sobre genéricas
+        Map<String, Float> mapaPrincipal = !probEspecificos.isEmpty() ? probEspecificos : probGenericos;
+        String mejorObjeto = null;
         float mejorProb = 0f;
-        for (Map.Entry<String, Float> e : probPorClase.entrySet()) {
+        for (Map.Entry<String, Float> e : mapaPrincipal.entrySet()) {
             float p = pesoAcum > 0 ? e.getValue() / pesoAcum : 0f;
             if (p > mejorProb) {
                 mejorProb = p;
-                mejorClave = e.getKey();
+                mejorObjeto = e.getKey();
             }
         }
-        if (mejorClave != null) {
-            r.vistasCoincidentes = vistasPorEtiqueta.getOrDefault(mejorClave, 0);
-            r.objetoDetectado = mejorClave;
-            r.categoriaDetectada = categoriaPorEtiqueta.get(mejorClave);
-            r.confianzaObjeto = Math.min(1f, mejorProb);
-            r.coincideCategoria = categoriaRed != null
-                    && categoriaRed.equals(categoriaPorEtiqueta.get(mejorClave));
-        }
-        r.colorDetectado = fotos.isEmpty() ? ""
-                : ColorExtractor.extractDominantColorName(fotos.get(0));
 
+        if (mejorObjeto != null) {
+            r.vistasCoincidentes = vistasPorObjeto.getOrDefault(mejorObjeto, 0);
+            r.objetoDetectado = mejorObjeto;
+            r.confianzaObjeto = Math.min(1f, mejorProb);
+            r.categoriaDetectada = categoriaPorObjeto.getOrDefault(mejorObjeto, "Otros");
+            if ("Otros".equals(r.categoriaDetectada)) {
+                String mejorCat = mejorCategoriaNoOtros(probPorCategoria);
+                if (mejorCat != null) {
+                    r.categoriaDetectada = mejorCat;
+                }
+            }
+            r.coincideCategoria = !sinCategoriaPrevia
+                    && categoriaDeclarada.equals(r.categoriaDetectada);
+        }
+
+        r.colorDetectado = primerRecorte == null ? ""
+                : ColorExtractor.extractDominantColorName(primerRecorte);
+        if (primerRecorte != null && !fotos.isEmpty() && primerRecorte != fotos.get(0) && !primerRecorte.isRecycled()) {
+            primerRecorte.recycle();
+        }
+
+        // 2c) Reconocimiento por texto (OCR) y código de barras ISBN con Google ML Kit
         for (int i = fotos.size() - 1; i >= 0; i--) {
+            if (ObjectCropper.isBookIsbn(fotos.get(i))) {
+                r.identificadoPorEtiqueta = true;
+                r.objetoDetectado = "Libro";
+                r.categoriaDetectada = "Material escolar";
+                r.confianzaObjeto = Math.max(r.confianzaObjeto, 0.92f);
+                r.coincideCategoria = !sinCategoriaPrevia && "Material escolar".equals(categoriaDeclarada);
+                break;
+            }
             try {
                 String texto = Tasks.await(lector.process(InputImage.fromBitmap(fotos.get(i), 0)),
                         3, java.util.concurrent.TimeUnit.SECONDS).getText();
@@ -184,8 +212,22 @@ public class DonationScorer {
                     r.identificadoPorEtiqueta = true;
                     r.objetoDetectado = "Cargador";
                     r.categoriaDetectada = "Tecnología";
-                    r.coincideCategoria = r.categoriaDetectada.equals(categoriaRed);
-                    recoMedia = r.coincideCategoria ? 1f : 0f;
+                    r.confianzaObjeto = Math.max(r.confianzaObjeto, 0.90f);
+                    r.coincideCategoria = !sinCategoriaPrevia && "Tecnología".equals(categoriaDeclarada);
+                    break;
+                } else if (EtiquetaCargador.reconoceCalculadora(texto)) {
+                    r.identificadoPorEtiqueta = true;
+                    r.objetoDetectado = "Calculadora";
+                    r.categoriaDetectada = "Material escolar";
+                    r.confianzaObjeto = Math.max(r.confianzaObjeto, 0.90f);
+                    r.coincideCategoria = !sinCategoriaPrevia && "Material escolar".equals(categoriaDeclarada);
+                    break;
+                } else if (EtiquetaCargador.reconoceBoligrafo(texto)) {
+                    r.identificadoPorEtiqueta = true;
+                    r.objetoDetectado = "Bolígrafo";
+                    r.categoriaDetectada = "Material escolar";
+                    r.confianzaObjeto = Math.max(r.confianzaObjeto, 0.85f);
+                    r.coincideCategoria = !sinCategoriaPrevia && "Material escolar".equals(categoriaDeclarada);
                     break;
                 }
             } catch (InterruptedException e) {
@@ -198,21 +240,27 @@ public class DonationScorer {
 
         // ---------- 3) Puntuación del objeto ----------
         float condicion = puntajeCondicion(condicionDeclarada);
-        if (r.categoriaReconocible) {
-            float masaMedia = recoMedia * 0.70f;
-            float reconocimiento = Math.min(1f, masaMedia / 0.70f) * 10f;
+        float masaMediaDeclarada = pesoAcum > 0 ? masaCategoriaDeclarada / pesoAcum : 0f;
+
+        if (!r.objetoDetectado.isEmpty()) {
+            float reconocimiento = r.identificadoPorEtiqueta
+                    ? (r.coincideCategoria || sinCategoriaPrevia ? 10f : 5f)
+                    : Math.min(1f, r.confianzaObjeto / 0.50f) * 10f;
+            if (!r.identificadoPorEtiqueta && !sinCategoriaPrevia && !r.coincideCategoria && masaMediaDeclarada < 0.25f) {
+                reconocimiento *= 0.65f;
+            }
             r.puntuacionObjeto = 0.65f * reconocimiento + 0.35f * condicion;
-            r.detalleObjeto = describirObjeto(r, masaMedia, categoriaDeclarada);
             if (r.identificadoPorEtiqueta) {
-                r.detalleObjeto = "Cargador identificado por su etiqueta. "
-                        + (r.coincideCategoria ? "Coincide con Tecnología." : "Revisa la categoría elegida.");
-            } else if (!r.puedeSugerir()) {
-                r.detalleObjeto = "Objeto sin identificar con suficiente certeza.";
+                r.detalleObjeto = r.objetoDetectado + " identificado por texto/etiqueta con Google ML Kit. "
+                        + (r.coincideCategoria || sinCategoriaPrevia
+                        ? "Categoría: " + r.categoriaDetectada + "."
+                        : "Revisa la categoría elegida.");
+            } else {
+                r.detalleObjeto = describirObjeto(r, masaMediaDeclarada, categoriaDeclarada, sinCategoriaPrevia);
             }
         } else {
-            r.puntuacionObjeto = condicion * 0.85f;
-            r.detalleObjeto = "La red neuronal aún no reconoce la categoría \"" + categoriaDeclarada
-                    + "\". Se evaluó la condición que declaraste (" + condicionDeclarada + ").";
+            r.puntuacionObjeto = condicion * 0.80f;
+            r.detalleObjeto = "No se identificó un objeto específico con suficiente certeza; puedes completar los campos manualmente.";
         }
 
         // ---------- 4) Final ----------
@@ -229,6 +277,34 @@ public class DonationScorer {
         }
         r.tiempoMs = System.currentTimeMillis() - inicio;
         return r;
+    }
+
+    private static String formatearEtiquetasRaw(Map<String, Float> rawLabelsMap) {
+        if (rawLabelsMap.isEmpty()) return "";
+        java.util.List<Map.Entry<String, Float>> list = new java.util.ArrayList<>(rawLabelsMap.entrySet());
+        list.sort((a, b) -> Float.compare(b.getValue(), a.getValue()));
+        StringBuilder sb = new StringBuilder();
+        int limit = Math.min(4, list.size());
+        for (int i = 0; i < limit; i++) {
+            if (i > 0) sb.append(", ");
+            sb.append(list.get(i).getKey())
+                    .append(" (")
+                    .append(Math.round(list.get(i).getValue() * 100f))
+                    .append("%)");
+        }
+        return sb.toString();
+    }
+
+    private static String mejorCategoriaNoOtros(Map<String, Float> probPorCategoria) {
+        String best = null;
+        float bestVal = 0f;
+        for (Map.Entry<String, Float> e : probPorCategoria.entrySet()) {
+            if (!"Otros".equals(e.getKey()) && e.getValue() > bestVal) {
+                bestVal = e.getValue();
+                best = e.getKey();
+            }
+        }
+        return best;
     }
 
     private static String describirCalidad(float score, float nitidezMin, float brillo) {
@@ -251,41 +327,23 @@ public class DonationScorer {
         return sb.toString();
     }
 
-    private static String describirObjeto(ScoreResult r, float masaMedia, String categoriaDeclarada) {
+    private static String describirObjeto(ScoreResult r, float masaMedia,
+                                        String categoriaDeclarada, boolean sinCategoriaPrevia) {
         int pct = Math.round(r.confianzaObjeto * 100f);
         StringBuilder sb = new StringBuilder();
         sb.append(String.format(Locale.getDefault(),
-                "La IA detectó: %s (%d%% de confianza). ", r.objetoDetectado, pct));
-        if (r.coincideCategoria) {
+                "%s detectó: %s (%d%% de confianza). ", r.motor, r.objetoDetectado, pct));
+        if (sinCategoriaPrevia) {
+            sb.append("Categoría sugerida: ").append(r.categoriaDetectada).append(".");
+        } else if (r.coincideCategoria) {
             sb.append("Coincide con la categoría \"").append(categoriaDeclarada).append("\".");
-        } else if (masaMedia >= 0.35f) {
-            sb.append("Es parecido a la categoría \"").append(categoriaDeclarada).append("\".");
+        } else if (masaMedia >= 0.25f) {
+            sb.append("Es compatible con la categoría \"").append(categoriaDeclarada).append("\".");
         } else {
-            sb.append("No parece coincidir con la categoría \"").append(categoriaDeclarada)
-                    .append("\". Revisa las fotos o la categoría elegida.");
+            sb.append("Categoría sugerida: ").append(r.categoriaDetectada)
+                    .append(" (elegiste \"").append(categoriaDeclarada).append("\").");
         }
         return sb.toString();
-    }
-
-    /** Categorías del formulario -> categorías de la red neuronal. null = la red no la reconoce. */
-    public static String mapearCategoria(String categoriaFormulario) {
-        if (categoriaFormulario == null) return null;
-        switch (categoriaFormulario) {
-            case "Ropa y calzado":
-                return "Ropa y Calzado";
-            case "Muebles":
-                return "Hogar / Muebles";
-            case "Electrodomésticos":
-                return "Electrodomésticos";
-            case "Material escolar":
-                return "Educación";
-            case "Juguetes":
-                return "Recreación";
-            case "Tecnología":
-                return "Tecnología";
-            default:
-                return null;
-        }
     }
 
     private static float puntajeCondicion(String condicion) {

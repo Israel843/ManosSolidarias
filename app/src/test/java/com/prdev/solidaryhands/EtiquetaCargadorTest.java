@@ -31,4 +31,14 @@ public class EtiquetaCargadorTest {
         resultado.vistasCoincidentes = 2;
         assertTrue(resultado.puedeSugerir());
     }
+
+    @Test public void identificaCalculadoraYBoligrafoPorTexto() {
+        assertTrue(EtiquetaCargador.reconoceCalculadora("CASIO fx-82MS\nSHIFT ALPHA MODE\nSIN COS TAN"));
+        assertTrue(EtiquetaCargador.reconoceCalculadora("MRC M+ M- AC CE"));
+        assertFalse(EtiquetaCargador.reconoceCalculadora("Hola mundo"));
+
+        assertTrue(EtiquetaCargador.reconoceBoligrafo("BIC Cristal 0.7mm"));
+        assertTrue(EtiquetaCargador.reconoceBoligrafo("FABER-CASTELL"));
+        assertFalse(EtiquetaCargador.reconoceBoligrafo("Samsung Galaxy"));
+    }
 }
