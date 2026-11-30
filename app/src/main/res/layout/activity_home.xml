@@ -225,6 +225,12 @@
                         android:text="@string/home_stories_title" android:textColor="@color/home_ink"
                         android:textSize="22sp" android:textStyle="bold" />
                     <TextView
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:text="@string/home_stories_subtitle"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="13sp" />
+                    <TextView
                         android:id="@+id/homeStoriesEmpty"
                         android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:layout_marginTop="10dp" android:background="@drawable/bg_surface_soft"
