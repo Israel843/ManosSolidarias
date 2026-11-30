@@ -60,6 +60,10 @@ dependencies {
     implementation(libs.glide)
     implementation(libs.palette)
 
+    // Reproducción de videos dentro de la aplicación
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.ui)
+
     // Cámara dentro de la aplicación (CameraX)
     implementation(libs.camera.core)
     implementation(libs.camera.camera2)

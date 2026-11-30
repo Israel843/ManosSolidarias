@@ -12,9 +12,9 @@
     <string name="home_clothes_title">Cómo preparar la ropa</string>
     <string name="home_food_title">Cómo preparar alimentos</string>
     <string name="home_stories_title">Historias que inspiran</string>
-    <string name="home_stories_empty">Pronto podrás ver aquí historias de donantes, voluntarios y fundaciones.</string>
-    <string name="home_story_watch">▶ Ver en YouTube</string>
-    <string name="home_story_open_error">No se encontró una aplicación para abrir el video.</string>
+    <string name="home_stories_subtitle">Videos de referencia sobre solidaridad, educación y apoyo comunitario.</string>
+    <string name="home_stories_empty">Pronto añadiremos historias de donantes, voluntarios y fundaciones.</string>
+    <string name="home_story_watch">▶ Ver historia</string>
     <string name="home_clothes_tip">Dobla las prendas limpias y secas. Para registrarlas, toma fotos con buena luz y agrega una de cerca si hay daños visibles.</string>
     <string name="home_food_tip">Consulta qué productos recibe la fundación. Al registrar la donación, indica la cantidad y fotografía la etiqueta del empaque.</string>
 </resources>

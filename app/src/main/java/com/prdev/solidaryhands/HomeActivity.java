@@ -1,8 +1,6 @@
 package com.prdev.solidaryhands;
 
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -24,7 +22,6 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.PagerSnapHelper;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.bumptech.glide.Glide;
 import com.google.android.material.navigation.NavigationView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.prdev.solidaryhands.adapters.FundacionAdapter;
@@ -176,34 +173,38 @@ public class HomeActivity extends AppCompatActivity {
     private void mostrarHistorias() {
         LinearLayout lista = findViewById(R.id.homeStoriesList);
         for (HistoriasInicio.Historia historia : HistoriasInicio.VIDEOS) {
-            String id = FundacionContenido.extraerIdYoutube(historia.enlace);
-            if (id == null) continue;
-
-            String enlace = historia.enlace.startsWith("https://www.youtube.com/shorts/")
-                    ? "https://www.youtube.com/shorts/" + id
-                    : "https://www.youtube.com/watch?v=" + id;
             View tarjeta = getLayoutInflater().inflate(R.layout.item_historia_inicio, lista, false);
             TextView titulo = tarjeta.findViewById(R.id.homeStoryTitle);
             titulo.setText(historia.titulo);
             ImageView portada = tarjeta.findViewById(R.id.homeStoryThumbnail);
-            Glide.with(this)
-                    .load(FundacionContenido.miniaturaYoutube(enlace))
-                    .placeholder(android.R.drawable.ic_media_play)
-                    .error(android.R.drawable.ic_media_play)
-                    .into(portada);
-            tarjeta.setOnClickListener(v -> abrirHistoria(enlace));
+            if (historia.thumbnailUrl == null || historia.thumbnailUrl.isEmpty()) {
+                portada.setImageResource(R.drawable.home_donacion_alimentos);
+            } else {
+                com.bumptech.glide.Glide.with(this)
+                        .load(historia.thumbnailUrl)
+                        .placeholder(R.drawable.home_donacion_alimentos)
+                        .error(R.drawable.home_donacion_alimentos)
+                        .into(portada);
+            }
+            tarjeta.<TextView>findViewById(R.id.homeStoryMeta).setText(historia.meta);
+            tarjeta.<TextView>findViewById(R.id.homeStoryDescription).setText(historia.descripcion);
+            tarjeta.setOnClickListener(v -> abrirVideoDemo(historia));
             lista.addView(tarjeta);
         }
         findViewById(R.id.homeStoriesEmpty)
                 .setVisibility(lista.getChildCount() == 0 ? View.VISIBLE : View.GONE);
     }
 
-    private void abrirHistoria(String enlace) {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(enlace)));
-        } catch (ActivityNotFoundException e) {
-            Toast.makeText(this, R.string.home_story_open_error, Toast.LENGTH_SHORT).show();
-        }
+    private void abrirVideoDemo(HistoriasInicio.Historia historia) {
+        Intent intent = new Intent(this, VideoPlayerActivity.class);
+        intent.putExtra(VideoPlayerActivity.EXTRA_TITLE, historia.titulo);
+        intent.putExtra(VideoPlayerActivity.EXTRA_URL, historia.videoUrl);
+        intent.putExtra(VideoPlayerActivity.EXTRA_FALLBACK_URL, historia.fallbackUrl);
+        intent.putExtra(VideoPlayerActivity.EXTRA_THUMBNAIL, historia.thumbnailUrl);
+        intent.putExtra(VideoPlayerActivity.EXTRA_META, historia.meta);
+        intent.putExtra(VideoPlayerActivity.EXTRA_DESCRIPTION, historia.descripcion);
+        intent.putExtra(VideoPlayerActivity.EXTRA_CREDIT, historia.credito);
+        startActivity(intent);
     }
 
     private void filtrarFundaciones() {
