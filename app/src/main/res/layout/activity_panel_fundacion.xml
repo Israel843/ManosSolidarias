@@ -6,6 +6,7 @@
     android:background="@color/background"
     android:orientation="vertical">
 
+    <!-- Cabecera -->
     <LinearLayout
         android:id="@+id/panelFundacionHeader"
         android:layout_width="match_parent"
@@ -56,89 +57,257 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:clipToPadding="false">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingHorizontal="18dp"
-            android:paddingTop="20dp"
-            android:paddingBottom="24dp">
-
-            <TextView
-                android:id="@+id/txtResumenPanelFundacion"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_surface_soft"
-                android:padding="16dp"
-                android:textColor="@color/sh_primary_dark"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/btnNuevaNecesidad"
-                android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/bg_coral_button"
-                android:backgroundTint="@null"
-                android:text="+  Publicar una necesidad"
-                android:textAllCaps="false"
-                android:textColor="@color/white"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="26dp"
-                android:layout_marginBottom="12dp"
-                android:text="Mis necesidades"
-                android:textColor="@color/text_primary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
+            android:clipToPadding="false">
 
             <LinearLayout
-                android:id="@+id/contenedorNecesidadesFundacion"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical" />
+                android:orientation="vertical"
+                android:paddingHorizontal="18dp"
+                android:paddingTop="18dp"
+                android:paddingBottom="24dp">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="26dp"
-                android:layout_marginBottom="4dp"
-                android:text="Solicitudes de donación"
-                android:textColor="@color/text_primary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
+                <!-- Resumen: tres números tocables -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                android:text="Aquí aparecerán las donaciones dirigidas a tu fundación."
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp" />
+                    <LinearLayout
+                        android:id="@+id/cardPendientes"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_coral_soft"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:foreground="?attr/selectableItemBackground"
+                        android:orientation="vertical"
+                        android:padding="12dp">
 
-            <LinearLayout
-                android:id="@+id/contenedorSolicitudesFundacion"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
+                        <TextView
+                            android:id="@+id/txtNumPendientes"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="0"
+                            android:textColor="@color/sh_coral_dark"
+                            android:textSize="28sp"
+                            android:textStyle="bold" />
 
-            <Button
-                android:id="@+id/btnCerrarSesionFundacion"
-                android:layout_width="match_parent"
-                android:layout_height="52dp"
-                android:layout_marginTop="24dp"
-                android:background="@drawable/bg_button_outline"
-                android:backgroundTint="@null"
-                android:text="Cerrar sesión"
-                android:textAllCaps="false"
-                android:textColor="@color/sh_primary_dark"
-                android:textStyle="bold" />
-        </LinearLayout>
-    </ScrollView>
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Por revisar"
+                            android:textColor="@color/text_primary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/cardAceptadas"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_surface_soft"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:foreground="?attr/selectableItemBackground"
+                        android:orientation="vertical"
+                        android:padding="12dp">
+
+                        <TextView
+                            android:id="@+id/txtNumAceptadas"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="0"
+                            android:textColor="@color/sh_primary_dark"
+                            android:textSize="28sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Aceptadas"
+                            android:textColor="@color/text_primary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/cardNecesidades"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:foreground="?attr/selectableItemBackground"
+                        android:orientation="vertical"
+                        android:padding="12dp">
+
+                        <TextView
+                            android:id="@+id/txtNumNecesidades"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="0"
+                            android:textColor="@color/text_primary"
+                            android:textSize="28sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Necesidades activas"
+                            android:textColor="@color/text_primary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Acción principal -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnNuevaNecesidad"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="14dp"
+                    android:text="Publicar una necesidad"
+                    android:textAllCaps="false"
+                    android:textColor="@color/white"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    app:backgroundTint="@color/sh_primary"
+                    app:cornerRadius="28dp"
+                    app:icon="@android:drawable/ic_input_add"
+                    app:iconGravity="textStart"
+                    app:iconTint="@color/white" />
+
+                <!-- Pestañas -->
+                <com.google.android.material.tabs.TabLayout
+                    android:id="@+id/tabsPanelFundacion"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:background="@android:color/transparent"
+                    app:tabGravity="fill"
+                    app:tabIndicatorColor="@color/sh_primary"
+                    app:tabMode="fixed"
+                    app:tabRippleColor="@color/sh_primary_soft"
+                    app:tabSelectedTextColor="@color/sh_primary_dark"
+                    app:tabTextColor="@color/text_secondary" />
+
+                <TextView
+                    android:id="@+id/txtActualizadoPanel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:minHeight="32dp"
+                    android:gravity="center_vertical"
+                    android:text="Actualizando..."
+                    android:textColor="@color/sh_primary_dark"
+                    android:textSize="12sp" />
+
+                <!-- Pestaña 1: solicitudes -->
+                <LinearLayout
+                    android:id="@+id/seccionSolicitudes"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:layout_marginBottom="10dp"
+                        android:scrollbars="none">
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chipsFiltroSolicitudes"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:selectionRequired="true"
+                            app:singleLine="true"
+                            app:singleSelection="true">
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipPendientes"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true"
+                                android:text="Por revisar"
+                                android:textColor="@color/chip_text"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg"
+                                app:chipStrokeColor="@color/chip_stroke"
+                                app:chipStrokeWidth="1dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipAceptadas"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Aceptadas"
+                                android:textColor="@color/chip_text"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg"
+                                app:chipStrokeColor="@color/chip_stroke"
+                                app:chipStrokeWidth="1dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipRechazadas"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Rechazadas"
+                                android:textColor="@color/chip_text"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg"
+                                app:chipStrokeColor="@color/chip_stroke"
+                                app:chipStrokeWidth="1dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipTodas"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Todas"
+                                android:textColor="@color/chip_text"
+                                app:checkedIconVisible="false"
+                                app:chipBackgroundColor="@color/chip_bg"
+                                app:chipStrokeColor="@color/chip_stroke"
+                                app:chipStrokeWidth="1dp" />
+                        </com.google.android.material.chip.ChipGroup>
+                    </HorizontalScrollView>
+
+                    <LinearLayout
+                        android:id="@+id/contenedorSolicitudesFundacion"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+                </LinearLayout>
+
+                <!-- Pestaña 2: necesidades -->
+                <LinearLayout
+                    android:id="@+id/contenedorNecesidadesFundacion"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCerrarSesionFundacion"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="20dp"
+                    android:text="Cerrar sesión"
+                    android:textAllCaps="false"
+                    android:textColor="@color/sh_primary_dark"
+                    app:cornerRadius="26dp"
+                    app:strokeColor="@color/sh_primary" />
+            </LinearLayout>
+        </ScrollView>
 </LinearLayout>
