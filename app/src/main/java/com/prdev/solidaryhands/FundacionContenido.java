@@ -172,7 +172,7 @@ public final class FundacionContenido {
                 "DEPORTE Y VALORES",
                 "20 de Noviembre 2026",
                 "Campeonato relámpago interbarrial promoviendo el compañerismo y la prevención de la violencia juvenil.",
-                "https://www.youtube.com/watch?v=Io0fBr1XBUA",
+                "https://youtu.be/Tmfk5NbgRi0",
                 "Campaña Activa"
         ));
         c.novedades.add(new Entrada(

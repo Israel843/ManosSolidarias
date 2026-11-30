@@ -2,29 +2,33 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="76dp"
+    android:minHeight="96dp"
     android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:padding="12dp"
+    android:padding="16dp"
+    android:layout_marginBottom="12dp"
     android:background="@drawable/bg_card"
+    android:elevation="2dp"
     android:foreground="?attr/selectableItemBackground"
     android:clickable="true"
     android:focusable="true">
 
     <ImageView
         android:id="@+id/imgLogoFundacion"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
         android:background="@drawable/bg_surface_soft"
         android:contentDescription="Logo de fundación"
         android:padding="6dp"
+        android:scaleType="fitCenter"
         android:src="@drawable/ic_home_community" />
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:layout_marginHorizontal="10dp"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="10dp"
         android:orientation="vertical">
 
         <TextView
@@ -32,25 +36,29 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:textColor="@color/home_ink"
-            android:textSize="16sp"
+            android:textSize="17sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/txtDescripcionFundacionItem"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
+            android:layout_marginTop="5dp"
             android:ellipsize="end"
             android:maxLines="2"
             android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            android:textSize="13sp"
+            android:lineSpacingExtra="2dp" />
     </LinearLayout>
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Ver  →"
-        android:textColor="@color/home_petrol"
+        android:textColor="@color/sh_primary"
         android:textSize="13sp"
-        android:textStyle="bold" />
+        android:textStyle="bold"
+        android:background="@color/sh_primary_soft"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="6dp" />
 </LinearLayout>
