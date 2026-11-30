@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+
+    <!-- Fondo blanco -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M0,0h200v200h-200z" />
+
+    <!-- Esfera roja superior -->
+    <path
+        android:fillColor="#E52521"
+        android:pathData="M115,28m-11,0a11,11 0,1 1,22 0a11,11 0,1 1,-22 0" />
+
+    <!-- Figura infantil derecha (alzando el brazo a la esfera) -->
+    <!-- Cabeza derecha -->
+    <path
+        android:fillColor="#1B365D"
+        android:pathData="M101,48m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
+    <!-- Cuerpo y brazos derecha -->
+    <path
+        android:fillColor="#1B365D"
+        android:pathData="M109,36 L104,46 L95,50 L98,53 L104,50 L102,62 L97,71 L103,73 L107,63 L111,73 L116,71 L110,61 L114,50 L118,52 L121,48 L112,45 Z" />
+
+    <!-- Figura infantil izquierda -->
+    <!-- Cabeza izquierda -->
+    <path
+        android:fillColor="#1B365D"
+        android:pathData="M92,56m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+    <!-- Cuerpo y brazos izquierda -->
+    <path
+        android:fillColor="#1B365D"
+        android:pathData="M84,52 L89,59 L83,63 L86,66 L91,62 L90,72 L85,80 L90,82 L93,73 L97,82 L102,80 L97,71 L100,61 L104,64 L107,60 L99,57 Z" />
+
+    <!-- Texto "ALALAY" -->
+    <!-- A -->
+    <path
+        android:fillColor="#1B365D"
+        android:pathData="M18,122 L27,94 L37,94 L46,122 L37,122 L35,115 L28,115 L26,122 Z M31,102 L29,109 L34,109 Z" />
+    <!-- L -->
+    <path
+        android:fillColor="#1B365D"
+        android:pathData="M49,94 L58,94 L58,115 L70,115 L70,122 L49,122 Z" />
+    <!-- A -->
+    <path
+        android:fillColor="#1B365D"
+        android:pathData="M73,122 L82,94 L92,94 L101,122 L92,122 L90,115 L83,115 L81,122 Z M86,102 L84,109 L89,109 Z" />
+    <!-- L -->
+    <path
+        android:fillColor="#1B365D"
+        android:pathData="M104,94 L113,94 L113,115 L125,115 L125,122 L104,122 Z" />
+    <!-- A -->
+    <path
+        android:fillColor="#1B365D"
+        android:pathData="M128,122 L137,94 L147,94 L156,122 L147,122 L145,115 L138,115 L136,122 Z M141,102 L139,109 L144,109 Z" />
+    <!-- Y -->
+    <path
+        android:fillColor="#1B365D"
+        android:pathData="M158,94 L168,94 L173,105 L178,94 L188,94 L178,110 L178,122 L168,122 L168,110 Z" />
+
+    <!-- Texto "FUNDACIÓN" -->
+    <!-- F -->
+    <path
+        android:fillColor="#1B365D"
+        android:pathData="M48,136 L61,136 L61,141 L53,141 L53,145 L59,145 L59,150 L53,150 L53,157 L48,157 Z" />
+    <!-- U -->
+    <path
+        android:fillColor="#1B365D"
+        android:pathData="M64,136 L69,136 L69,152 L76,152 L76,136 L81,136 L81,153 Q81,157 76,157 L69,157 Q64,157 64,153 Z" />
+    <!-- N -->
+    <path
+        android:fillColor="#1B365D"
+        android:pathData="M84,136 L89,136 L96,149 L96,136 L101,136 L101,157 L96,157 L89,144 L89,157 L84,157 Z" />
+    <!-- D -->
+    <path
+        android:fillColor="#1B365D"
+        android:pathData="M104,136 L112,136 Q118,136 118,146.5 Q118,157 112,157 L104,157 Z M109,141 L109,152 L112,152 Q113.5,152 113.5,146.5 Q113.5,141 112,141 Z" />
+    <!-- A -->
+    <path
+        android:fillColor="#1B365D"
+        android:pathData="M121,157 L126,136 L131,136 L136,157 L131,157 L130,152 L127,152 L126,157 Z M128.5,143.5 L127.5,148 L129.5,148 Z" />
+    <!-- C -->
+    <path
+        android:fillColor="#1B365D"
+        android:pathData="M148,139 L144,139 Q140,139 140,146.5 Q140,154 144,154 L148,154 L148,157 L143,157 Q135,157 135,146.5 Q135,136 143,136 L148,136 Z" />
+    <!-- I -->
+    <path
+        android:fillColor="#1B365D"
+        android:pathData="M151,136 L156,136 L156,157 L151,157 Z" />
+    <!-- Ó (con tilde) -->
+    <path
+        android:fillColor="#1B365D"
+        android:pathData="M165,132 L168,132 L167,135 L164,135 Z M159,146.5 Q159,136 166,136 Q173,136 173,146.5 Q173,157 166,157 Q159,157 159,146.5 Z M164,146.5 Q164,152.5 166,152.5 Q168,152.5 168,146.5 Q168,140.5 166,140.5 Q164,140.5 164,146.5 Z" />
+    <!-- N -->
+    <path
+        android:fillColor="#1B365D"
+        android:pathData="M176,136 L181,136 L188,149 L188,136 L193,136 L193,157 L188,157 L181,144 L181,157 L176,157 Z" />
+
+</vector>

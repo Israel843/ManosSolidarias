@@ -12,11 +12,12 @@
     android:focusable="true">
 
     <ImageView
+        android:id="@+id/imgLogoFundacion"
         android:layout_width="48dp"
         android:layout_height="48dp"
         android:background="@drawable/bg_surface_soft"
-        android:contentDescription="@null"
-        android:padding="10dp"
+        android:contentDescription="Logo de fundación"
+        android:padding="6dp"
         android:src="@drawable/ic_home_community" />
 
     <LinearLayout

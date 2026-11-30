@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+
+    <!-- Fondo blanco circular -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M100,0 A100,100 0,1,1 99.9,0 Z" />
+
+    <!-- MANOS COLOREADAS EN CÍRCULO (12 Manos) -->
+    <!-- 1. Mano superior roja (12 en punto) -->
+    <group android:pivotX="100" android:pivotY="100" android:rotation="0">
+        <path
+            android:fillColor="#E53935"
+            android:pathData="M100,18 C104,18 107,22 105,27 C108,23 112,24 111,29 C114,27 117,29 115,34 C117,34 119,37 116,40 C112,44 106,46 100,46 C94,46 88,44 84,40 C81,37 83,34 85,34 C83,29 86,27 89,29 C88,24 92,23 95,27 C93,22 96,18 100,18 Z" />
+    </group>
+
+    <!-- 2. Mano Magenta (1 en punto) -->
+    <group android:pivotX="100" android:pivotY="100" android:rotation="30">
+        <path
+            android:fillColor="#D81B60"
+            android:pathData="M100,18 C104,18 107,22 105,27 C108,23 112,24 111,29 C114,27 117,29 115,34 C117,34 119,37 116,40 C112,44 106,46 100,46 C94,46 88,44 84,40 C81,37 83,34 85,34 C83,29 86,27 89,29 C88,24 92,23 95,27 C93,22 96,18 100,18 Z" />
+    </group>
+
+    <!-- 3. Mano Púrpura (2 en punto) -->
+    <group android:pivotX="100" android:pivotY="100" android:rotation="60">
+        <path
+            android:fillColor="#8E24AA"
+            android:pathData="M100,18 C104,18 107,22 105,27 C108,23 112,24 111,29 C114,27 117,29 115,34 C117,34 119,37 116,40 C112,44 106,46 100,46 C94,46 88,44 84,40 C81,37 83,34 85,34 C83,29 86,27 89,29 C88,24 92,23 95,27 C93,22 96,18 100,18 Z" />
+    </group>
+
+    <!-- 4. Mano Azul Violeta (3 en punto) -->
+    <group android:pivotX="100" android:pivotY="100" android:rotation="90">
+        <path
+            android:fillColor="#3949AB"
+            android:pathData="M100,18 C104,18 107,22 105,27 C108,23 112,24 111,29 C114,27 117,29 115,34 C117,34 119,37 116,40 C112,44 106,46 100,46 C94,46 88,44 84,40 C81,37 83,34 85,34 C83,29 86,27 89,29 C88,24 92,23 95,27 C93,22 96,18 100,18 Z" />
+    </group>
+
+    <!-- 5. Mano Cian Blue (4 en punto) -->
+    <group android:pivotX="100" android:pivotY="100" android:rotation="120">
+        <path
+            android:fillColor="#00ACC1"
+            android:pathData="M100,18 C104,18 107,22 105,27 C108,23 112,24 111,29 C114,27 117,29 115,34 C117,34 119,37 116,40 C112,44 106,46 100,46 C94,46 88,44 84,40 C81,37 83,34 85,34 C83,29 86,27 89,29 C88,24 92,23 95,27 C93,22 96,18 100,18 Z" />
+    </group>
+
+    <!-- 6. Mano Turquesa (5 en punto) -->
+    <group android:pivotX="100" android:pivotY="100" android:rotation="150">
+        <path
+            android:fillColor="#00897B"
+            android:pathData="M100,18 C104,18 107,22 105,27 C108,23 112,24 111,29 C114,27 117,29 115,34 C117,34 119,37 116,40 C112,44 106,46 100,46 C94,46 88,44 84,40 C81,37 83,34 85,34 C83,29 86,27 89,29 C88,24 92,23 95,27 C93,22 96,18 100,18 Z" />
+    </group>
+
+    <!-- 7. Mano Verde (6 en punto) -->
+    <group android:pivotX="100" android:pivotY="100" android:rotation="180">
+        <path
+            android:fillColor="#43A047"
+            android:pathData="M100,18 C104,18 107,22 105,27 C108,23 112,24 111,29 C114,27 117,29 115,34 C117,34 119,37 116,40 C112,44 106,46 100,46 C94,46 88,44 84,40 C81,37 83,34 85,34 C83,29 86,27 89,29 C88,24 92,23 95,27 C93,22 96,18 100,18 Z" />
+    </group>
+
+    <!-- 8. Mano Lima (7 en punto) -->
+    <group android:pivotX="100" android:pivotY="100" android:rotation="210">
+        <path
+            android:fillColor="#7CB342"
+            android:pathData="M100,18 C104,18 107,22 105,27 C108,23 112,24 111,29 C114,27 117,29 115,34 C117,34 119,37 116,40 C112,44 106,46 100,46 C94,46 88,44 84,40 C81,37 83,34 85,34 C83,29 86,27 89,29 C88,24 92,23 95,27 C93,22 96,18 100,18 Z" />
+    </group>
+
+    <!-- 9. Mano Amarilla (8 en punto) -->
+    <group android:pivotX="100" android:pivotY="100" android:rotation="240">
+        <path
+            android:fillColor="#FDD835"
+            android:pathData="M100,18 C104,18 107,22 105,27 C108,23 112,24 111,29 C114,27 117,29 115,34 C117,34 119,37 116,40 C112,44 106,46 100,46 C94,46 88,44 84,40 C81,37 83,34 85,34 C83,29 86,27 89,29 C88,24 92,23 95,27 C93,22 96,18 100,18 Z" />
+    </group>
+
+    <!-- 10. Mano Naranja (9 en punto) -->
+    <group android:pivotX="100" android:pivotY="100" android:rotation="270">
+        <path
+            android:fillColor="#FB8C00"
+            android:pathData="M100,18 C104,18 107,22 105,27 C108,23 112,24 111,29 C114,27 117,29 115,34 C117,34 119,37 116,40 C112,44 106,46 100,46 C94,46 88,44 84,40 C81,37 83,34 85,34 C83,29 86,27 89,29 C88,24 92,23 95,27 C93,22 96,18 100,18 Z" />
+    </group>
+
+    <!-- 11. Mano Naranja Oscuro (10 en punto) -->
+    <group android:pivotX="100" android:pivotY="100" android:rotation="300">
+        <path
+            android:fillColor="#F4511E"
+            android:pathData="M100,18 C104,18 107,22 105,27 C108,23 112,24 111,29 C114,27 117,29 115,34 C117,34 119,37 116,40 C112,44 106,46 100,46 C94,46 88,44 84,40 C81,37 83,34 85,34 C83,29 86,27 89,29 C88,24 92,23 95,27 C93,22 96,18 100,18 Z" />
+    </group>
+
+    <!-- 12. Mano Violeta (11 en punto) -->
+    <group android:pivotX="100" android:pivotY="100" android:rotation="330">
+        <path
+            android:fillColor="#AB47BC"
+            android:pathData="M100,18 C104,18 107,22 105,27 C108,23 112,24 111,29 C114,27 117,29 115,34 C117,34 119,37 116,40 C112,44 106,46 100,46 C94,46 88,44 84,40 C81,37 83,34 85,34 C83,29 86,27 89,29 C88,24 92,23 95,27 C93,22 96,18 100,18 Z" />
+    </group>
+
+    <!-- TEXTO "Palliri" Superior en Arco -->
+    <!-- P -->
+    <path
+        android:fillColor="#424242"
+        android:pathData="M55,75 L62,72 Q66,70 68,73 Q70,76 66,78 L61,80 L59,85 L54,87 Z M60,76 L63,75 Q64,74 63,73.5 Q62,73 61,74 Z" />
+    <!-- a -->
+    <path
+        android:fillColor="#424242"
+        android:pathData="M73,68 Q77,65 80,68 L81,75 L77,77 L77,74 Q75,76 72,75 Q69,74 70,71 Q71,68 73,68 Z M74,71 Q72,72 73,73 Q74,74 76,72 L76,70 Q75,69 74,71 Z" />
+    <!-- l -->
+    <path
+        android:fillColor="#424242"
+        android:pathData="M85,58 L90,56 L94,70 L89,72 Z" />
+    <!-- l -->
+    <path
+        android:fillColor="#424242"
+        android:pathData="M95,55 L100,55 L100,69 L95,69 Z" />
+    <!-- i -->
+    <path
+        android:fillColor="#424242"
+        android:pathData="M106,55 L111,56 L110,69 L105,68 Z M107,50 L112,51 L111,54 L106,53 Z" />
+    <!-- r -->
+    <path
+        android:fillColor="#424242"
+        android:pathData="M116,58 L121,60 L123,65 Q125,60 128,62 L126,67 Q123,65 121,68 L119,73 L114,71 Z" />
+    <!-- i -->
+    <path
+        android:fillColor="#424242"
+        android:pathData="M133,65 L138,68 L133,79 L128,76 Z M136,59 L141,62 L139,65 L134,62 Z" />
+
+    <!-- TEXTO "Fundación" Inferior en Arco -->
+    <!-- F -->
+    <path
+        android:fillColor="#424242"
+        android:pathData="M56,128 L68,133 L66,137 L60,135 L58,139 L63,141 L61,145 L56,143 L52,152 L47,150 Z" />
+    <!-- u -->
+    <path
+        android:fillColor="#424242"
+        android:pathData="M66,140 L71,142 L68,150 Q67,153 71,155 Q75,157 77,153 L80,145 L85,147 L80,158 L76,156 L76,158 Q71,162 65,158 Q60,154 62,148 Z" />
+    <!-- n -->
+    <path
+        android:fillColor="#424242"
+        android:pathData="M89,149 L94,150 L92,154 Q96,150 100,153 L98,162 L93,161 L95,155 Q93,153 90,155 L88,160 L83,158 Z" />
+    <!-- d -->
+    <path
+        android:fillColor="#424242"
+        android:pathData="M111,140 L116,140 L116,163 L111,163 L111,159 Q108,162 103,160 Q98,158 99,152 Q100,147 105,148 L111,149 Z M111,152 L106,151 Q103,151 103,154 Q103,157 106,157 Q109,157 111,155 Z" />
+    <!-- a -->
+    <path
+        android:fillColor="#424242"
+        android:pathData="M120,148 Q124,146 128,148 L127,156 L123,158 L123,155 Q120,157 117,156 Q114,155 115,151 Q116,148 120,148 Z M121,151 Q119,152 120,153 Q121,154 123,153 L123,151 Q122,150 121,151 Z" />
+    <!-- c -->
+    <path
+        android:fillColor="#424242"
+        android:pathData="M136,143 Q140,141 143,144 L139,147 Q137,145 135,146 Q133,148 135,150 Q137,152 140,150 L143,153 Q138,157 132,152 Q128,147 136,143 Z" />
+    <!-- i -->
+    <path
+        android:fillColor="#424242"
+        android:pathData="M148,136 L153,134 L157,146 L152,148 Z M151,130 L156,128 L158,131 L153,133 Z" />
+    <!-- ó -->
+    <path
+        android:fillColor="#424242"
+        android:pathData="M157,126 L161,124 L163,127 L159,129 Z M156,132 Q161,129 165,134 Q169,139 164,144 Q159,149 155,144 Q151,139 156,132 Z M158,135 Q155,138 158,141 Q161,144 163,141 Q165,138 163,135 Q160,132 158,135 Z" />
+    <!-- n -->
+    <path
+        android:fillColor="#424242"
+        android:pathData="M168,118 L173,115 L179,126 L174,128 Q172,122 168,118 Z" />
+
+</vector>

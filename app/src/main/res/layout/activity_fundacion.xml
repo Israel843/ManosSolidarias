@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -15,16 +15,19 @@
         android:layout_height="wrap_content"
         android:minHeight="60dp"
         android:gravity="center_vertical"
-        android:paddingHorizontal="12dp"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="8dp"
+        android:background="@color/white"
+        android:elevation="2dp"
         android:orientation="horizontal">
 
         <ImageButton
             android:id="@+id/btnVolverFundacion"
-            android:layout_width="45dp"
-            android:layout_height="45dp"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
             android:src="@drawable/ic_back"
             android:background="@android:color/transparent"
-            android:tint="@color/sh_primary"
+            app:tint="@color/sh_primary"
             tools:ignore="UseAppTint"
             android:contentDescription="Volver"/>
 
@@ -34,47 +37,25 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Fundación"
-            android:textSize="19sp"
+            android:textSize="18sp"
             android:textStyle="bold"
-            android:textColor="@color/text_primary"/>
-
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
-        android:background="@drawable/bg_surface_soft"
-        android:orientation="vertical"
-        android:padding="18dp">
-
-        <TextView
-            android:id="@+id/txtDescripcionFundacion"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Conoce nuestra comunidad"
             android:textColor="@color/text_primary"
-            android:textSize="15sp" />
+            android:layout_marginStart="8dp"/>
 
-        <TextView
-            android:id="@+id/txtDireccionFundacion"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+        <!-- BOTÓN DE GESTIÓN (SOLO VISIBLE PARA EL CREADOR DE LA FUNDACIÓN) -->
+        <ImageButton
+            android:id="@+id/btnAdminFundacion"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_avatar"
+            android:backgroundTint="@color/sh_primary_soft"
+            android:src="@android:drawable/ic_menu_edit"
+            app:tint="@color/sh_primary"
+            android:visibility="gone"
+            android:contentDescription="Administrar fundación"/>
 
-        <TextView
-            android:id="@+id/txtProgramasFundacion"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:textColor="@color/sh_primary"
-            android:textSize="12sp"
-            android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- CONTENIDO DINAMICO -->
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -82,44 +63,192 @@
         android:fillViewport="true">
 
         <LinearLayout
-            android:id="@+id/contenedorContenido"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp"/>
+            android:paddingBottom="16dp">
+
+            <!-- TARJETA INFORMATIVA GENERAL DE LA FUNDACIÓN -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_margin="16dp"
+                android:background="@drawable/bg_card"
+                android:elevation="2dp"
+                android:orientation="vertical"
+                android:padding="18dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/imgLogoHeaderFundacion"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:background="@drawable/bg_avatar"
+                        android:backgroundTint="@color/sh_primary_soft"
+                        android:src="@drawable/ic_foundations"
+                        app:tint="@color/sh_primary"
+                        android:padding="10dp"
+                        android:contentDescription="Logo fundación"/>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="12dp"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/txtTituloHeaderFundacion"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Fundación Aliada"
+                            android:textColor="@color/sh_primary"
+                            android:textSize="17sp"
+                            android:textStyle="bold"/>
+
+                        <TextView
+                            android:id="@+id/txtDireccionFundacion"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Ubicación: Bolivia"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp"
+                            android:layout_marginTop="2dp"/>
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/badgeRolFundacion"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_button"
+                        android:backgroundTint="@color/sh_primary_soft"
+                        android:text="Verificada"
+                        android:textColor="@color/sh_primary"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="4dp"/>
+
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/txtDescripcionFundacion"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="Descripción de la labor social de la fundación."
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp"
+                    android:lineSpacingExtra="3dp"/>
+
+                <TextView
+                    android:id="@+id/txtProgramasFundacion"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Programas: Atención, educación, salud integral."
+                    android:textColor="@color/sh_primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold"/>
+
+                <!-- BANNER DE CREADOR (SOLO VISIBLE SI ES EL CREADOR/ADMIN) -->
+                <LinearLayout
+                    android:id="@+id/bannerModoCreador"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:background="@drawable/bg_input"
+                    android:backgroundTint="@color/sh_primary_soft"
+                    android:padding="10dp"
+                    android:layout_marginTop="14dp"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:src="@android:drawable/ic_menu_manage"
+                        app:tint="@color/sh_primary"
+                        android:contentDescription="Admin icon"/>
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="8dp"
+                        android:text="Modo Creador: Tienes permisos para publicar novedades, trabajos y miembros."
+                        android:textColor="@color/sh_primary"
+                        android:textSize="12sp"
+                        android:textStyle="bold"/>
+
+                    <Button
+                        android:id="@+id/btnAccionCreador"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:background="@drawable/bg_button"
+                        android:backgroundTint="@color/sh_primary"
+                        android:text="+ Agregar"
+                        android:textColor="@color/white"
+                        android:textSize="11sp"
+                        android:textAllCaps="false"/>
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <!-- CONTENEDOR DE CONTENIDO DINÁMICO (NOVEDADES / TRABAJOS / PERSONAS) -->
+            <LinearLayout
+                android:id="@+id/contenedorContenido"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"/>
+
+        </LinearLayout>
 
     </ScrollView>
 
+    <!-- BOTON DONAR A ESTA FUNDACION (ACCION PRINCIPAL PARA DONANTES) -->
     <Button
         android:id="@+id/btnDonarFundacion"
         android:layout_width="match_parent"
-        android:layout_height="54dp"
+        android:layout_height="52dp"
         android:layout_marginHorizontal="16dp"
-        android:layout_marginBottom="8dp"
+        android:layout_marginVertical="6dp"
         android:background="@drawable/bg_button"
-        android:backgroundTint="@null"
-        android:text="Donar a esta fundación"
+        android:backgroundTint="@color/sh_primary"
+        android:text="❤️ Donar a esta fundación"
         android:textAllCaps="false"
         android:textColor="@color/white"
-        android:textStyle="bold" />
+        android:textSize="15sp"
+        android:textStyle="bold"
+        android:elevation="4dp"/>
 
-    <!-- NAVEGACION INFERIOR -->
+    <!-- BARRA DE NAVEGACION INFERIOR DE 3 PESTAÑAS (NOVEDADES / TRABAJOS / PERSONAS) -->
     <LinearLayout
         android:id="@+id/fundacionBottomNav"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minHeight="65dp"
+        android:minHeight="64dp"
         android:orientation="horizontal"
-        android:background="@drawable/bg_nav"
-        android:elevation="8dp">
+        android:background="@color/white"
+        android:elevation="8dp"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="8dp">
 
         <Button
             android:id="@+id/btnNovedades"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
+            android:layout_marginEnd="4dp"
             android:text="Novedades"
-            android:textSize="11sp"
+            android:textSize="12sp"
+            android:textStyle="bold"
             android:textAllCaps="false"
             android:textColor="@color/sh_primary"
             android:backgroundTint="@color/sh_primary_soft"/>
@@ -129,8 +258,10 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
+            android:layout_marginHorizontal="4dp"
             android:text="Trabajos"
-            android:textSize="11sp"
+            android:textSize="12sp"
+            android:textStyle="bold"
             android:textAllCaps="false"
             android:textColor="@color/text_secondary"
             android:backgroundTint="@color/white"/>
@@ -140,8 +271,10 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
+            android:layout_marginStart="4dp"
             android:text="Personas"
-            android:textSize="11sp"
+            android:textSize="12sp"
+            android:textStyle="bold"
             android:textAllCaps="false"
             android:textColor="@color/text_secondary"
             android:backgroundTint="@color/white"/>
