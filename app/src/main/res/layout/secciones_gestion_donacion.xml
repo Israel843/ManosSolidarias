@@ -1,0 +1,55 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:paddingTop="12dp">
+
+    <LinearLayout android:id="@+id/solicitudCoordinacion"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp" android:background="@drawable/bg_card"
+        android:orientation="vertical" android:padding="14dp" android:visibility="gone">
+        <TextView android:id="@+id/solicitudCoordinacionTitulo"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="@color/home_ink" android:textStyle="bold" android:textSize="18sp" />
+        <TextView android:id="@+id/solicitudCoordinacionDetalle"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:textColor="@color/text_secondary"
+            android:textSize="14sp" android:lineSpacingExtra="4dp" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/solicitudFotos"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp" android:background="@drawable/bg_card"
+        android:orientation="vertical" android:padding="14dp" android:visibility="gone">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/solicitud_fotos" android:textColor="@color/home_ink"
+            android:textStyle="bold" android:textSize="18sp" />
+        <TextView android:id="@+id/solicitudFotosEstado"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:textColor="@color/text_secondary" />
+        <HorizontalScrollView android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:scrollbars="none">
+            <LinearLayout android:id="@+id/solicitudFotosLista"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        </HorizontalScrollView>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/solicitudAcciones"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:visibility="gone">
+        <Button android:id="@+id/solicitudRevision"
+            style="@style/Widget.Solidaryhands.Panel.Accion"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp" android:text="@string/solicitud_en_revision" />
+        <Button android:id="@+id/solicitudAceptar"
+            style="@style/Widget.Solidaryhands.Panel.Accion.Principal"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp" android:text="@string/solicitud_coordinar_aceptar" />
+        <Button android:id="@+id/solicitudRechazar"
+            style="@style/Widget.Solidaryhands.Panel.Accion.Rechazar"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/solicitud_rechazar_titulo" />
+        <Button android:id="@+id/solicitudRecibir"
+            style="@style/Widget.Solidaryhands.Panel.Accion.Principal"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/solicitud_confirmar_recepcion" />
+    </LinearLayout>
+</LinearLayout>

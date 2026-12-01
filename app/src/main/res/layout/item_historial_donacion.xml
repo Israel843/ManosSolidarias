@@ -3,9 +3,16 @@
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:clickable="true" android:focusable="true" android:foreground="?attr/selectableItemBackground"
     android:gravity="center_vertical" android:orientation="horizontal" android:padding="12dp">
-    <ImageView android:id="@+id/historialIcono" android:layout_width="44dp"
-        android:layout_height="44dp" android:background="@drawable/bg_coral_soft"
-        android:contentDescription="@null" android:padding="10dp" />
+    <FrameLayout android:layout_width="56dp" android:layout_height="56dp">
+        <ImageView android:id="@+id/historialIcono" android:layout_width="44dp"
+            android:layout_height="44dp" android:layout_gravity="center"
+            android:background="@drawable/bg_coral_soft"
+            android:contentDescription="@null" android:padding="10dp" />
+        <ImageView android:id="@+id/historialMiniatura" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:background="@drawable/bg_surface_soft"
+            android:clipToOutline="true" android:scaleType="centerCrop"
+            android:contentDescription="@string/historial_foto_objeto" android:visibility="gone" />
+    </FrameLayout>
     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
         android:layout_marginStart="12dp" android:layout_weight="1" android:orientation="vertical">
         <LinearLayout

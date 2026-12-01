@@ -5,6 +5,16 @@
     android:background="@drawable/bg_donacion_footer" android:orientation="vertical">
     <include layout="@layout/historial_encabezado" />
 
+    <TextView android:id="@+id/solicitudError"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite" android:padding="16dp"
+        android:textColor="@color/home_rust" android:visibility="gone" />
+    <Button android:id="@+id/solicitudReintentar"
+        style="@style/Widget.Solidaryhands.Panel.Accion"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:text="@string/destino_reintentar" android:visibility="gone" />
+
     <ScrollView android:id="@+id/historialScroll"
         android:layout_width="match_parent" android:layout_height="0dp"
         android:layout_weight="1" android:fillViewport="true">
@@ -158,6 +168,7 @@
                         android:visibility="gone" />
                 </LinearLayout>
             </LinearLayout>
+            <include layout="@layout/secciones_gestion_donacion" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

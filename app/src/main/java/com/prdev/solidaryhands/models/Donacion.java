@@ -39,6 +39,10 @@ public class Donacion implements Serializable {
 
     @SerializedName("estado")
     private String estado;
+    private String urlPortada;
+
+    public String getUrlPortada() { return urlPortada; }
+    public void setUrlPortada(String urlPortada) { this.urlPortada = urlPortada; }
 
     public Donacion() {}
 

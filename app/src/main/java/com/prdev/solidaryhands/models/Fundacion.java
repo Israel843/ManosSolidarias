@@ -1,6 +1,7 @@
 package com.prdev.solidaryhands.models;
 
 import com.google.gson.annotations.SerializedName;
+import com.prdev.solidaryhands.FundacionContenido;
 import java.io.Serializable;
 
 public class Fundacion implements Serializable {
@@ -24,6 +25,15 @@ public class Fundacion implements Serializable {
 
     @SerializedName("programas")
     private String programas;
+
+    @SerializedName("contenido")
+    private FundacionContenido.Contenido contenido;
+
+    @SerializedName("revision_ficha")
+    private Long revisionFicha;
+
+    @SerializedName("mostrar_contacto")
+    private boolean mostrarContacto;
 
     @SerializedName("imagen_url")
     private String imagenUrl;
@@ -59,6 +69,10 @@ public class Fundacion implements Serializable {
 
     public String getUsuarioId() { return usuarioId; }
     public void setUsuarioId(String usuarioId) { this.usuarioId = usuarioId; }
+    public boolean tieneFundador() { return usuarioId != null && !usuarioId.trim().isEmpty(); }
+    public boolean perteneceA(String usuario) {
+        return id != null && id > 0 && tieneFundador() && usuarioId.equals(usuario);
+    }
 
     public String getNombre() { return nombre != null ? nombre : ""; }
     public void setNombre(String nombre) { this.nombre = nombre; }
@@ -74,6 +88,9 @@ public class Fundacion implements Serializable {
 
     public String getProgramas() { return programas != null ? programas : ""; }
     public void setProgramas(String programas) { this.programas = programas; }
+    public FundacionContenido.Contenido getContenido() { return contenido; }
+    public Long getRevisionFicha() { return revisionFicha; }
+    public boolean muestraContacto() { return mostrarContacto; }
 
     public String getImagenUrl() { return imagenUrl; }
     public void setImagenUrl(String imagenUrl) { this.imagenUrl = imagenUrl; }

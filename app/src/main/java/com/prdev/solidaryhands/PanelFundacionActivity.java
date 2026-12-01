@@ -7,9 +7,11 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -18,6 +20,8 @@ import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.bumptech.glide.Glide;
+import com.google.android.material.chip.ChipGroup;
 import com.prdev.solidaryhands.models.Donacion;
 import com.prdev.solidaryhands.models.DonacionSupabase;
 import com.prdev.solidaryhands.models.EstadoDonacion;
@@ -25,10 +29,13 @@ import com.prdev.solidaryhands.models.Fundacion;
 import com.prdev.solidaryhands.models.Necesidad;
 import com.prdev.solidaryhands.network.SessionManager;
 import com.prdev.solidaryhands.network.SupabaseClient;
+import com.prdev.solidaryhands.util.FotosDonacionVista;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import retrofit2.Call;
@@ -40,11 +47,18 @@ public class PanelFundacionActivity extends AppCompatActivity {
     private LinearLayout contenedorNecesidades;
     private LinearLayout contenedorSolicitudes;
     private TextView resumen;
+    private TextView totalNecesidades;
+    private TextView totalSolicitudes;
     private TextView nombreFundacion;
+    private ImageView imagenFundacion;
     private Button btnNuevaNecesidad;
+    private View btnMiFundacion;
+    private ChipGroup filtrosSolicitudes;
+    private Call<List<Fundacion>> consultaFundacion;
+    private Call<List<DonacionSupabase>> consultaSolicitudes;
+    private List<Donacion> solicitudes = Collections.emptyList();
+    private boolean solicitudesCargadas;
     private long fundacionId = -1L;
-    private int necesidadesPublicadas;
-    private int solicitudesPendientes;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -56,15 +70,28 @@ public class PanelFundacionActivity extends AppCompatActivity {
         contenedorNecesidades = findViewById(R.id.contenedorNecesidadesFundacion);
         contenedorSolicitudes = findViewById(R.id.contenedorSolicitudesFundacion);
         resumen = findViewById(R.id.txtResumenPanelFundacion);
+        totalNecesidades = findViewById(R.id.txtTotalNecesidadesPanel);
+        totalSolicitudes = findViewById(R.id.txtTotalSolicitudesPanel);
         nombreFundacion = findViewById(R.id.txtNombrePanelFundacion);
+        imagenFundacion = findViewById(R.id.imgPanelFundacion);
         btnNuevaNecesidad = findViewById(R.id.btnNuevaNecesidad);
-        nombreFundacion.setText(session.getFoundationName());
-
-        btnNuevaNecesidad.setEnabled(false);
+        btnMiFundacion = findViewById(R.id.btnMiFundacion);
+        filtrosSolicitudes = findViewById(R.id.filtrosSolicitudesDonaciones);
+        filtrosSolicitudes.setOnCheckedStateChangeListener((grupo, seleccionados) -> aplicarFiltroSolicitudes());
+        findViewById(R.id.btnActualizarSolicitudes).setOnClickListener(v -> {
+            if (fundacionId > 0) cargarSolicitudesFundacion();
+            else resolverFundacion();
+        });
+        habilitarGestion(false);
+        btnMiFundacion.setOnClickListener(v -> {
+            if (fundacionId <= 0) return;
+            startActivity(new Intent(this, FundacionActivity.class)
+                    .putExtra(FundacionActivity.EXTRA_FUNDACION_ID, fundacionId));
+        });
+        mostrarIdentidadFundacion(session.getFoundationName(), null);
         btnNuevaNecesidad.setOnClickListener(v -> mostrarDialogoNecesidad());
         findViewById(R.id.btnPerfilPanelFundacion).setOnClickListener(v ->
                 startActivity(new Intent(this, PerfilActivity.class)));
-        findViewById(R.id.btnCerrarSesionFundacion).setOnClickListener(v -> cerrarSesion());
     }
 
     @Override
@@ -74,10 +101,21 @@ public class PanelFundacionActivity extends AppCompatActivity {
     }
 
     private void resolverFundacion() {
-        resumen.setText("Sincronizando el panel con Supabase...");
+        if (consultaFundacion != null) consultaFundacion.cancel();
+        if (consultaSolicitudes != null) consultaSolicitudes.cancel();
+        solicitudesCargadas = false;
+        fundacionId = -1L;
+        session.updateFoundationId(-1L);
+        resumen.setVisibility(View.GONE);
+        totalNecesidades.setText(R.string.panel_total_pendiente);
+        totalSolicitudes.setText(R.string.panel_total_pendiente);
+        actualizarEtiqueta(R.id.txtEtiquetaNecesidadesPanel, R.plurals.panel_etiqueta_necesidades, 0);
+        actualizarEtiqueta(R.id.txtEtiquetaSolicitudesPanel, R.plurals.panel_etiqueta_solicitudes, 0);
         contenedorNecesidades.removeAllViews();
         contenedorNecesidades.addView(texto("Cargando tus necesidades...", 14, "#586A6E", false));
-        btnNuevaNecesidad.setEnabled(false);
+        contenedorSolicitudes.removeAllViews();
+        contenedorSolicitudes.addView(texto("Cargando donaciones recibidas...", 14, "#586A6E", false));
+        habilitarGestion(false);
 
         String usuarioId = session.getUserId();
         if (usuarioId == null || usuarioId.isEmpty() || "demo_user".equals(usuarioId)) {
@@ -85,36 +123,68 @@ public class PanelFundacionActivity extends AppCompatActivity {
             return;
         }
 
-        SupabaseClient.getInstance(this).getDbService()
-                .getFundacionPorUsuario("eq." + usuarioId)
-                .enqueue(new Callback<List<Fundacion>>() {
+        consultaFundacion = SupabaseClient.getInstance(this).getDbService()
+                .getFundacionPorUsuario("eq." + usuarioId, "*");
+        consultaFundacion.enqueue(new Callback<List<Fundacion>>() {
                     @Override
                     public void onResponse(Call<List<Fundacion>> call,
                                            Response<List<Fundacion>> response) {
+                        if (call.isCanceled() || isFinishing() || isDestroyed()) return;
                         if (!response.isSuccessful() || response.body() == null
-                                || response.body().isEmpty()) {
-                            mostrarErrorFundacion("No encontramos la fundación asociada a esta cuenta. Ejecuta el esquema SQL y vuelve a iniciar sesión.");
+                                || response.body().size() != 1) {
+                            mostrarErrorFundacion("Esta cuenta necesita una fundación vinculada para gestionar el panel.");
                             return;
                         }
                         Fundacion fundacion = response.body().get(0);
-                        if (fundacion.getId() == null) {
-                            mostrarErrorFundacion("La fundación no tiene un identificador válido.");
+                        if (!fundacion.perteneceA(session.getUserId())) {
+                            mostrarErrorFundacion("La fundación no está vinculada a tu cuenta.");
                             return;
                         }
                         fundacionId = fundacion.getId();
                         session.updateFoundationId(fundacionId);
                         session.updateFoundationName(fundacion.getNombre());
-                        nombreFundacion.setText(fundacion.getNombre());
-                        btnNuevaNecesidad.setEnabled(true);
+                        mostrarIdentidadFundacion(fundacion.getNombre(), fundacion.getImagenUrl());
+                        habilitarGestion(true);
                         cargarNecesidadesPropias();
                         cargarSolicitudesFundacion();
                     }
 
                     @Override
                     public void onFailure(Call<List<Fundacion>> call, Throwable throwable) {
-                        mostrarErrorFundacion("No se pudo conectar con Supabase. Revisa tu conexión.");
+                        if (!call.isCanceled() && !isFinishing() && !isDestroyed()) {
+                            mostrarErrorFundacion("No se pudo conectar con Supabase. Revisa tu conexión.");
+                        }
                     }
                 });
+    }
+
+    private void habilitarGestion(boolean habilitado) {
+        btnNuevaNecesidad.setEnabled(habilitado);
+        btnMiFundacion.setEnabled(habilitado);
+        btnMiFundacion.setAlpha(habilitado ? 1f : 0.55f);
+    }
+
+    private void actualizarEtiqueta(int etiquetaId, int plural, int cantidad) {
+        TextView etiqueta = findViewById(etiquetaId);
+        etiqueta.setText(getResources().getQuantityText(plural, cantidad));
+    }
+
+    private void mostrarIdentidadFundacion(String nombre, String imagenUrl) {
+        nombreFundacion.setText(nombre);
+        String normalizado = nombre == null ? "" : nombre.toLowerCase(Locale.ROOT);
+        int logo = R.drawable.ic_home_community;
+        if (normalizado.contains("alalay")) {
+            logo = R.drawable.logo_alalay;
+        } else if (normalizado.contains("pallini") || normalizado.contains("palliri")) {
+            logo = R.drawable.logo_palliri;
+        }
+        if (imagenUrl == null || imagenUrl.trim().isEmpty()) {
+            Glide.with(this).clear(imagenFundacion);
+            imagenFundacion.setImageResource(logo);
+        } else {
+            Glide.with(this).load(imagenUrl).placeholder(logo).error(logo)
+                    .fitCenter().into(imagenFundacion);
+        }
     }
 
     private void cargarNecesidadesPropias() {
@@ -132,8 +202,9 @@ public class PanelFundacionActivity extends AppCompatActivity {
                             return;
                         }
                         List<Necesidad> necesidades = response.body();
-                        necesidadesPublicadas = necesidades.size();
-                        actualizarResumen();
+                        totalNecesidades.setText(String.valueOf(necesidades.size()));
+                        actualizarEtiqueta(R.id.txtEtiquetaNecesidadesPanel, R.plurals.panel_etiqueta_necesidades,
+                                necesidades.size());
                         mostrarNecesidades(necesidades);
                     }
 
@@ -149,17 +220,10 @@ public class PanelFundacionActivity extends AppCompatActivity {
 
     private void mostrarErrorFundacion(String mensaje) {
         resumen.setText(mensaje);
+        resumen.setVisibility(View.VISIBLE);
         contenedorNecesidades.removeAllViews();
-        contenedorNecesidades.addView(texto(mensaje, 14, "#C53030", false));
-        btnNuevaNecesidad.setEnabled(false);
         contenedorSolicitudes.removeAllViews();
-        contenedorSolicitudes.addView(texto(
-                "No se pudieron consultar las donaciones.", 14, "#C53030", false));
-    }
-
-    private void actualizarResumen() {
-        resumen.setText(necesidadesPublicadas + " necesidades publicadas  ·  "
-                + solicitudesPendientes + " solicitudes pendientes");
+        habilitarGestion(false);
     }
 
     private void mostrarNecesidades(List<Necesidad> necesidades) {
@@ -171,18 +235,37 @@ public class PanelFundacionActivity extends AppCompatActivity {
             return;
         }
         for (Necesidad necesidad : necesidades) {
-            LinearLayout card = tarjeta();
-            card.addView(texto(necesidad.getCategoria() + " · URGENCIA "
-                    + necesidad.getUrgencia(), 16, "#102B32", true));
-            card.addView(texto(necesidad.getDescripcion(), 14, "#586A6E", false));
-            card.addView(texto("Cantidad: " + necesidad.getCantidad(), 13, "#0B8E83", true));
-            card.addView(texto("Estado: " + necesidad.getEstado(), 12,
-                    necesidad.isActiva() ? "#0B8E83" : "#586A6E", true));
-
-            Button estado = boton(necesidad.isActiva()
-                    ? "Marcar como cubierta" : "Volver a activar", "#0B8E83");
+            String categoria = necesidad.getCategoria();
+            View card = tarjeta(contenedorNecesidades,
+                    categoria.isEmpty() ? getString(R.string.necesidades_categoria_general) : categoria,
+                    getString(R.string.necesidades_meta, necesidad.getCantidad()), categoria);
+            String descripcion = necesidad.getDescripcion();
+            if (!descripcion.trim().isEmpty()) {
+                TextView detalle = card.findViewById(R.id.panelTarjetaDescripcion);
+                detalle.setText(descripcion);
+                detalle.setVisibility(View.VISIBLE);
+            }
+            TextView urgencia = card.findViewById(R.id.panelTarjetaUrgencia);
+            urgencia.setVisibility(View.VISIBLE);
+            switch (necesidad.getUrgencia().toUpperCase(Locale.ROOT)) {
+                case "ALTA":
+                    etiqueta(urgencia, getString(R.string.necesidades_urgencia_alta), R.color.home_peach, R.color.home_rust);
+                    break;
+                case "MEDIA":
+                    etiqueta(urgencia, getString(R.string.necesidades_urgencia_media), R.color.badge_pending, R.color.badge_pending_text);
+                    break;
+                default:
+                    etiqueta(urgencia, getString(R.string.necesidades_urgencia_baja), R.color.surface_muted, R.color.text_secondary);
+                    break;
+            }
+            boolean activa = necesidad.isActiva();
+            etiqueta(card.findViewById(R.id.panelTarjetaEstado), getString(activa ? R.string.panel_activa : R.string.panel_cubierta),
+                    activa ? R.color.home_mint : R.color.surface_muted,
+                    activa ? R.color.home_petrol : R.color.text_secondary);
+            Button estado = card.findViewById(R.id.panelTarjetaCambiarNecesidad);
+            estado.setVisibility(View.VISIBLE);
+            estado.setText(activa ? R.string.panel_marcar_cubierta : R.string.panel_reactivar);
             estado.setOnClickListener(v -> cambiarEstadoNecesidad(necesidad, estado));
-            card.addView(estado);
             contenedorNecesidades.addView(card);
         }
     }
@@ -220,16 +303,19 @@ public class PanelFundacionActivity extends AppCompatActivity {
     }
 
     private void cargarSolicitudesFundacion() {
+        if (consultaSolicitudes != null) consultaSolicitudes.cancel();
+        solicitudesCargadas = false;
         contenedorSolicitudes.removeAllViews();
         contenedorSolicitudes.addView(texto("Cargando donaciones recibidas...",
                 14, "#586A6E", false));
-        SupabaseClient.getInstance(this).getDbService()
-                .getDonacionesFundacion("*,fundacion:fundaciones(nombre)",
-                        "eq." + fundacionId, "fecha_registro.desc")
-                .enqueue(new Callback<List<DonacionSupabase>>() {
+        consultaSolicitudes = SupabaseClient.getInstance(this).getDbService()
+                .getDonacionesFundacion(DonacionSupabase.CAMPOS_CON_PORTADA,
+                        "eq." + fundacionId, "fecha_registro.desc,id.desc");
+        consultaSolicitudes.enqueue(new Callback<List<DonacionSupabase>>() {
                     @Override
                     public void onResponse(Call<List<DonacionSupabase>> call,
                                            Response<List<DonacionSupabase>> response) {
+                        if (call.isCanceled() || isFinishing() || isDestroyed()) return;
                         if (!response.isSuccessful() || response.body() == null) {
                             contenedorSolicitudes.removeAllViews();
                             contenedorSolicitudes.addView(texto(
@@ -238,21 +324,25 @@ public class PanelFundacionActivity extends AppCompatActivity {
                             return;
                         }
                         List<Donacion> donaciones = new ArrayList<>();
-                        solicitudesPendientes = 0;
+                        int solicitudesPendientes = 0;
                         for (DonacionSupabase item : response.body()) {
                             Donacion donacion = item.toDonacion();
                             donaciones.add(donacion);
-                            if (EstadoDonacion.ENVIADA.equals(donacion.getEstado())
-                                    || EstadoDonacion.EN_REVISION.equals(donacion.getEstado())) {
+                            if (EstadoDonacion.pendiente(donacion.getEstado())) {
                                 solicitudesPendientes++;
                             }
                         }
-                        actualizarResumen();
-                        mostrarSolicitudes(donaciones);
+                        totalSolicitudes.setText(String.valueOf(solicitudesPendientes));
+                        actualizarEtiqueta(R.id.txtEtiquetaSolicitudesPanel, R.plurals.panel_etiqueta_solicitudes,
+                                solicitudesPendientes);
+                        solicitudes = donaciones;
+                        solicitudesCargadas = true;
+                        aplicarFiltroSolicitudes();
                     }
 
                     @Override
                     public void onFailure(Call<List<DonacionSupabase>> call, Throwable throwable) {
+                        if (call.isCanceled() || isFinishing() || isDestroyed()) return;
                         contenedorSolicitudes.removeAllViews();
                         contenedorSolicitudes.addView(texto(
                                 "Sin conexión. No pudimos actualizar las donaciones.",
@@ -261,37 +351,68 @@ public class PanelFundacionActivity extends AppCompatActivity {
                 });
     }
 
+    private void aplicarFiltroSolicitudes() {
+        if (!solicitudesCargadas) return;
+        int filtro = filtrosSolicitudes.getCheckedChipId();
+        List<Donacion> visibles = new ArrayList<>();
+        for (Donacion solicitud : solicitudes) {
+            String estado = solicitud.getEstado();
+            if (filtro == R.id.solicitudesPorRecibir ? EstadoDonacion.ACEPTADA.equals(estado)
+                    : filtro == R.id.solicitudesFinalizadas ? EstadoDonacion.finalizada(estado)
+                    : EstadoDonacion.pendiente(estado)) {
+                visibles.add(solicitud);
+            }
+        }
+        mostrarSolicitudes(visibles);
+    }
+
     private void mostrarSolicitudes(List<Donacion> solicitudes) {
         contenedorSolicitudes.removeAllViews();
         if (solicitudes.isEmpty()) {
             contenedorSolicitudes.addView(texto(
-                    "No hay solicitudes de donación para esta fundación todavía.",
+                    getString(R.string.seguimiento_sin_filtro),
                     14, "#586A6E", false));
             return;
         }
         for (Donacion donacion : solicitudes) {
-            LinearLayout card = tarjeta();
-            card.addView(texto(donacion.getTipo() + " · " + donacion.getCantidad() + " "
-                    + donacion.getUnidad(), 16, "#102B32", true));
-            card.addView(texto(donacion.getCategoria(), 13, "#0B8E83", true));
-            card.addView(texto("Estado: " + donacion.getEstado(), 13,
-                    colorEstado(donacion.getEstado()), true));
-
-            if (!EstadoDonacion.ACEPTADA.equals(donacion.getEstado())
-                    && !EstadoDonacion.RECHAZADA.equals(donacion.getEstado())) {
-                LinearLayout acciones = new LinearLayout(this);
-                acciones.setOrientation(LinearLayout.HORIZONTAL);
-                Button revisar = boton("Revisar", "#0B8E83");
-                Button aceptar = boton("Aceptar", "#075D5B");
-                Button rechazar = boton("Rechazar", "#F45A3A");
-                agregarAccion(acciones, revisar);
-                agregarAccion(acciones, aceptar);
-                agregarAccion(acciones, rechazar);
-                revisar.setOnClickListener(v -> cambiarEstadoDonacion(donacion, EstadoDonacion.EN_REVISION));
-                aceptar.setOnClickListener(v -> cambiarEstadoDonacion(donacion, EstadoDonacion.ACEPTADA));
-                rechazar.setOnClickListener(v -> cambiarEstadoDonacion(donacion, EstadoDonacion.RECHAZADA));
-                card.addView(acciones);
+            View card = tarjeta(contenedorSolicitudes, donacion.getTipo(),
+                    getString(R.string.panel_solicitud_detalle, donacion.getCantidad(), donacion.getUnidad(),
+                            donacion.getCategoria()), donacion.getCategoria());
+            ImageView portada = card.findViewById(R.id.panelTarjetaFoto);
+            FotosDonacionVista.mostrarPortada(portada, card.findViewById(R.id.panelTarjetaIcono),
+                    donacion, true);
+            portada.setOnClickListener(v -> abrirSolicitud(donacion, null));
+            if (donacion.getId() != null) {
+                TextView metadatos = card.findViewById(R.id.panelTarjetaDescripcion);
+                String entrega = donacion.getEntrega().trim();
+                metadatos.setText(entrega.isEmpty()
+                        ? getString(R.string.seguimiento_referencia, donacion.getId())
+                        : getString(R.string.seguimiento_solicitud_metadatos, donacion.getId(), entrega));
+                metadatos.setVisibility(View.VISIBLE);
             }
+            String estado = donacion.getEstado();
+            boolean aceptada = EstadoDonacion.ACEPTADA.equals(estado);
+            boolean rechazada = EstadoDonacion.RECHAZADA.equals(estado);
+            TextView etiquetaEstado = card.findViewById(R.id.panelTarjetaEstado);
+            if (aceptada || EstadoDonacion.RECIBIDA.equals(estado)) {
+                etiqueta(etiquetaEstado, estado, R.color.home_mint, R.color.home_petrol);
+            } else if (EstadoDonacion.EN_REVISION.equals(estado)) {
+                etiqueta(etiquetaEstado, estado, R.color.badge_pending, R.color.badge_pending_text);
+            } else {
+                etiqueta(etiquetaEstado, estado, R.color.home_peach, R.color.home_rust);
+            }
+
+            boolean pendiente = EstadoDonacion.pendiente(estado);
+            card.findViewById(R.id.panelTarjetaAccionesDonacion).setVisibility(View.VISIBLE);
+            Button revisar = card.findViewById(R.id.panelTarjetaRevisar);
+            revisar.setText(pendiente ? R.string.panel_revisar : R.string.solicitud_ver_detalle);
+            revisar.setOnClickListener(v -> abrirSolicitud(donacion, null));
+            View aceptar = card.findViewById(R.id.panelTarjetaAceptar);
+            View rechazar = card.findViewById(R.id.panelTarjetaRechazar);
+            aceptar.setVisibility(pendiente ? View.VISIBLE : View.GONE);
+            rechazar.setVisibility(pendiente ? View.VISIBLE : View.GONE);
+            aceptar.setOnClickListener(v -> abrirSolicitud(donacion, EstadoDonacion.ACEPTADA));
+            rechazar.setOnClickListener(v -> abrirSolicitud(donacion, EstadoDonacion.RECHAZADA));
             contenedorSolicitudes.addView(card);
         }
     }
@@ -394,52 +515,39 @@ public class PanelFundacionActivity extends AppCompatActivity {
         dialog.show();
     }
 
-    private void cambiarEstadoDonacion(Donacion donacion, String estado) {
+    private void abrirSolicitud(Donacion donacion, String accion) {
         if (donacion.getId() == null) return;
-        Map<String, String> cambios = new HashMap<>();
-        cambios.put("estado", estado);
-        SupabaseClient.getInstance(this).getDbService()
-                .updateEstadoDonacion("eq." + donacion.getId(), cambios)
-                .enqueue(new Callback<Void>() {
-                    @Override
-                    public void onResponse(Call<Void> call, Response<Void> response) {
-                        if (response.isSuccessful()) {
-                            Toast.makeText(PanelFundacionActivity.this,
-                                    "Donación actualizada a " + estado + ".",
-                                    Toast.LENGTH_SHORT).show();
-                            cargarSolicitudesFundacion();
-                        } else {
-                            Toast.makeText(PanelFundacionActivity.this,
-                                    "No se pudo cambiar el estado.", Toast.LENGTH_LONG).show();
-                        }
-                    }
-
-                    @Override
-                    public void onFailure(Call<Void> call, Throwable throwable) {
-                        Toast.makeText(PanelFundacionActivity.this,
-                                "Sin conexión. Intenta nuevamente.", Toast.LENGTH_LONG).show();
-                    }
-                });
+        startActivity(new Intent(this, DetalleDonacionActivity.class)
+                .putExtra(DetalleDonacionActivity.EXTRA_ID, donacion.getId())
+                .putExtra(DetalleDonacionActivity.EXTRA_ACCION, accion)
+                .putExtra(DetalleDonacionActivity.EXTRA_GESTION, true));
     }
 
-    private void cerrarSesion() {
-        session.clearSession();
-        Intent intent = new Intent(this, MainActivity.class);
-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        startActivity(intent);
-        finish();
-    }
-
-    private LinearLayout tarjeta() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(15), dp(15), dp(15), dp(15));
-        card.setBackgroundResource(R.drawable.bg_card);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.bottomMargin = dp(12);
-        card.setLayoutParams(params);
-        card.setElevation(dp(2));
+    private View tarjeta(LinearLayout contenedor, String titulo, String detalle, String categoria) {
+        View card = getLayoutInflater().inflate(R.layout.item_panel_fundacion, contenedor, false);
+        ((TextView) card.findViewById(R.id.panelTarjetaTitulo)).setText(titulo);
+        ((TextView) card.findViewById(R.id.panelTarjetaDetalle)).setText(detalle);
+        ImageView icono = card.findViewById(R.id.panelTarjetaIcono);
+        switch (categoria.trim().toLowerCase(Locale.ROOT)) {
+            case "ropa y calzado":
+                icono.setImageResource(R.drawable.ic_historial_ropa);
+                break;
+            case "material escolar":
+                icono.setImageResource(R.drawable.ic_historial_escolar);
+                break;
+            case "tecnología":
+                icono.setImageResource(R.drawable.ic_historial_cargador);
+                break;
+            default:
+                icono.setImageResource(R.drawable.ic_historial_caja);
+        }
         return card;
+    }
+
+    private void etiqueta(TextView vista, String texto, int fondo, int colorTexto) {
+        vista.setText(texto);
+        vista.setTextColor(getColor(colorTexto));
+        vista.setBackgroundTintList(ColorStateList.valueOf(getColor(fondo)));
     }
 
     private TextView texto(String valor, int size, String color, boolean bold) {
@@ -452,27 +560,6 @@ public class PanelFundacionActivity extends AppCompatActivity {
         params.topMargin = dp(5);
         text.setLayoutParams(params);
         return text;
-    }
-
-    private Button boton(String valor, String color) {
-        Button button = new Button(this);
-        button.setText(valor);
-        button.setTextSize(12);
-        button.setTextColor(Color.WHITE);
-        button.setAllCaps(false);
-        button.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor(color)));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(46));
-        params.topMargin = dp(10);
-        button.setLayoutParams(params);
-        return button;
-    }
-
-    private void agregarAccion(LinearLayout acciones, Button button) {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(46), 1);
-        params.topMargin = dp(10);
-        params.setMarginEnd(dp(5));
-        button.setLayoutParams(params);
-        acciones.addView(button);
     }
 
     private Spinner spinner(String[] opciones) {
@@ -500,13 +587,14 @@ public class PanelFundacionActivity extends AppCompatActivity {
         return editText;
     }
 
-    private String colorEstado(String estado) {
-        if (EstadoDonacion.ACEPTADA.equals(estado)) return "#0B8E83";
-        if (EstadoDonacion.RECHAZADA.equals(estado)) return "#C53030";
-        return "#9A6700";
-    }
-
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (consultaFundacion != null) consultaFundacion.cancel();
+        if (consultaSolicitudes != null) consultaSolicitudes.cancel();
+        super.onDestroy();
     }
 }

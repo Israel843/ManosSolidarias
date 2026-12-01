@@ -1,0 +1,13 @@
+<resources>
+    <string name="seguimiento_todas">Todas</string>
+    <string name="seguimiento_en_curso">En curso</string>
+    <string name="seguimiento_finalizadas">Finalizadas</string>
+    <string name="seguimiento_por_revisar">Por revisar</string>
+    <string name="seguimiento_por_recibir">Por recibir</string>
+    <string name="seguimiento_actualizar_historial">Actualizar historial</string>
+    <string name="seguimiento_actualizar_solicitudes">Actualizar solicitudes</string>
+    <string name="seguimiento_sin_filtro">No hay donaciones en este filtro.</string>
+    <string name="seguimiento_referencia">#%1$d</string>
+    <string name="seguimiento_solicitud_metadatos">#%1$d · %2$s</string>
+    <string name="seguimiento_envio_no_confirmado">No se pudo confirmar el envío. La copia local queda en tu historial.</string>
+</resources>

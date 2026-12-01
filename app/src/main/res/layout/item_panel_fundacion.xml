@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="9dp"
+    android:background="@drawable/bg_card"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:gravity="center_vertical">
+
+        <FrameLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="9dp">
+            <ImageView
+                android:id="@+id/panelTarjetaIcono"
+                android:layout_width="29dp"
+                android:layout_height="29dp"
+                android:importantForAccessibility="no"
+                app:tint="@color/home_petrol" />
+            <ImageView
+                android:id="@+id/panelTarjetaFoto"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:background="@drawable/bg_surface_soft"
+                android:clipToOutline="true"
+                android:contentDescription="@string/historial_foto_objeto"
+                android:scaleType="centerCrop"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/panelTarjetaTitulo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/panelTarjetaDetalle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/panelTarjetaUrgencia"
+                style="@style/Widget.Solidaryhands.Necesidades.Etiqueta"
+                android:layout_marginBottom="4dp"
+                android:background="@drawable/bg_historial_estado"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/panelTarjetaEstado"
+                style="@style/Widget.Solidaryhands.Necesidades.Etiqueta"
+                android:background="@drawable/bg_historial_estado" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/panelTarjetaDescripcion"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:textColor="@color/text_secondary"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
+    <Button
+        android:id="@+id/panelTarjetaCambiarNecesidad"
+        style="@style/Widget.Solidaryhands.Panel.Accion"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="9dp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/panelTarjetaAccionesDonacion"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="9dp"
+        android:baselineAligned="false"
+        android:visibility="gone">
+
+        <Button
+            android:id="@+id/panelTarjetaRevisar"
+            style="@style/Widget.Solidaryhands.Panel.Accion"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:text="@string/panel_revisar" />
+
+        <Button
+            android:id="@+id/panelTarjetaAceptar"
+            style="@style/Widget.Solidaryhands.Panel.Accion.Principal"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:text="@string/panel_aceptar" />
+
+        <Button
+            android:id="@+id/panelTarjetaRechazar"
+            style="@style/Widget.Solidaryhands.Panel.Accion.Rechazar"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:text="@string/panel_rechazar" />
+    </LinearLayout>
+</LinearLayout>

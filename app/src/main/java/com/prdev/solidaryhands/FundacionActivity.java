@@ -8,14 +8,17 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -26,10 +29,19 @@ import androidx.core.content.ContextCompat;
 import com.bumptech.glide.Glide;
 import com.prdev.solidaryhands.models.Fundacion;
 import com.prdev.solidaryhands.network.SessionManager;
+import com.prdev.solidaryhands.network.SupabaseClient;
 
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public class FundacionActivity extends AppCompatActivity {
+    public static final String EXTRA_FUNDACION_ID = "fundacionIdFicha";
 
     private static final int TAB_NOVEDADES = 0;
     private static final int TAB_TRABAJOS = 1;
@@ -56,6 +68,7 @@ public class FundacionActivity extends AppCompatActivity {
     private FundacionContenido.Contenido contenido;
     private SessionManager session;
     private boolean esCreador = false;
+    private boolean guardando;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -91,27 +104,23 @@ public class FundacionActivity extends AppCompatActivity {
             fundacionSeleccionada = (Fundacion) getIntent().getSerializableExtra("fundacionObjeto");
         }
 
-        if (fundacionSeleccionada == null && (nombreFundacion == null || nombreFundacion.trim().isEmpty())) {
+        long id = getIntent().getLongExtra(EXTRA_FUNDACION_ID, -1L);
+        if (id <= 0 && fundacionSeleccionada != null && fundacionSeleccionada.tieneFundador()
+                && fundacionSeleccionada.getId() != null) {
+            id = fundacionSeleccionada.getId();
+        }
+        if (id <= 0 && fundacionSeleccionada == null
+                && (nombreFundacion == null || nombreFundacion.trim().isEmpty())) {
             Toast.makeText(this, "No se recibió una fundación.", Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
 
-        // CARGAR INFORMACION GENERAL
-        cargarFundacion();
-
-        // VALIDAR ROL: ¿EL USUARIO ES EL CREADOR / ADMINISTRADOR DE ESTA FUNDACIÓN?
-        verificarRolCreador();
-
-        // OBTENER CONTENIDO (Novedades / Trabajos / Personas)
-        contenido = FundacionContenido.obtener(
-                fundacionSeleccionada.getNombre(),
-                fundacionSeleccionada.getProgramas());
-
         // ACCIONES DE BOTONES
         findViewById(R.id.btnVolverFundacion).setOnClickListener(v -> finish());
 
         btnDonarFundacion.setOnClickListener(v -> {
+            if (contenido == null || esCreador) return;
             Intent intent = new Intent(FundacionActivity.this, DonacionActivity.class);
             intent.putExtra("fundacionSugerida", fundacionSeleccionada.getNombre());
             if (fundacionSeleccionada.getId() != null) {
@@ -133,8 +142,57 @@ public class FundacionActivity extends AppCompatActivity {
             btnAccionCreador.setOnClickListener(v -> mostrarDialogoGestionCreador());
         }
 
-        // MOSTRAR PESTAÑA INICIAL (NOVEDADES)
-        mostrarTab(TAB_NOVEDADES);
+        if (id > 0) {
+            cargarFicha(id);
+        } else {
+            cargarFundacion();
+            mostrarFicha(fundacionSeleccionada);
+        }
+    }
+
+    private void cargarFicha(long id) {
+        btnDonarFundacion.setEnabled(false);
+        contenedorContenido.removeAllViews();
+        mostrarMensajeVacio("Cargando ficha de la fundación…");
+        SupabaseClient.getInstance(this).getDbService().getFichaFundacion("eq." + id)
+                .enqueue(new Callback<List<Fundacion>>() {
+                    @Override
+                    public void onResponse(Call<List<Fundacion>> call, Response<List<Fundacion>> response) {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (response.isSuccessful() && response.body() != null
+                                && response.body().size() == 1) {
+                            mostrarFicha(response.body().get(0));
+                        } else {
+                            errorCargarFicha(id);
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(Call<List<Fundacion>> call, Throwable error) {
+                        if (!isFinishing() && !isDestroyed()) errorCargarFicha(id);
+                    }
+                });
+    }
+
+    private void errorCargarFicha(long id) {
+        contenedorContenido.removeAllViews();
+        mostrarMensajeVacio("No se pudo cargar la ficha de la fundación.");
+        Button reintentar = new Button(this);
+        reintentar.setText("Reintentar");
+        reintentar.setOnClickListener(v -> cargarFicha(id));
+        contenedorContenido.addView(reintentar);
+    }
+
+    private void mostrarFicha(Fundacion fundacion) {
+        fundacionSeleccionada = fundacion;
+        contenido = fundacion.getContenido();
+        if (contenido == null) {
+            contenido = FundacionContenido.obtener(fundacion.getNombre(), fundacion.getProgramas(),
+                    !fundacion.tieneFundador());
+        }
+        mostrarInformacion();
+        verificarRolCreador();
+        mostrarTab(tabActual);
     }
 
     /**
@@ -143,16 +201,10 @@ public class FundacionActivity extends AppCompatActivity {
      * Si es donante: solo lectura ("los donantes podrán solo ver el contenido").
      */
     private void verificarRolCreador() {
-        if (session != null && session.isFoundation()) {
-            String fNombreSesion = session.getFoundationName();
-            long fIdSesion = session.getFoundationId();
-
-            if ((fundacionSeleccionada.getId() != null && fundacionSeleccionada.getId() == fIdSesion)
-                    || (fNombreSesion != null && fundacionSeleccionada.getNombre() != null
-                    && fNombreSesion.equalsIgnoreCase(fundacionSeleccionada.getNombre()))) {
-                esCreador = true;
-            }
-        }
+        esCreador = session != null && session.isLoggedIn()
+                && fundacionSeleccionada.perteneceA(session.getUserId());
+        btnDonarFundacion.setEnabled(!esCreador);
+        btnDonarFundacion.setVisibility(esCreador ? View.GONE : View.VISIBLE);
 
         if (esCreador) {
             if (btnAdminFundacion != null) btnAdminFundacion.setVisibility(View.VISIBLE);
@@ -172,6 +224,7 @@ public class FundacionActivity extends AppCompatActivity {
     //  GESTIÓN DE PESTAÑAS (NOVEDADES / TRABAJOS / PERSONAS)
     // =========================================================================
     private void mostrarTab(int tab) {
+        if (contenido == null) return;
         tabActual = tab;
         actualizarBotonesTab();
 
@@ -205,37 +258,6 @@ public class FundacionActivity extends AppCompatActivity {
     private void renderizarNovedades() {
         LayoutInflater inflater = LayoutInflater.from(this);
 
-        // 1. Banner Principal de Convocatoria / Voluntariado (Inspirado en la imagen de referencia)
-        View banner = inflater.inflate(R.layout.item_novedades, contenedorContenido, false);
-        ImageView imgBanner = banner.findViewById(R.id.imgNovedad);
-        TextView catBanner = banner.findViewById(R.id.txtCategoriaNovedad);
-        TextView titBanner = banner.findViewById(R.id.txtTituloNovedad);
-        TextView fecBanner = banner.findViewById(R.id.txtFechaNovedad);
-        TextView desBanner = banner.findViewById(R.id.txtDescripcionNovedad);
-        Button btnBanner = banner.findViewById(R.id.btnDetalleNovedad);
-
-        catBanner.setText("CAMPAÑA DESTACADA");
-        titBanner.setText("¡Sé parte del cambio con " + fundacionSeleccionada.getNombre() + "!");
-        fecBanner.setText("Campaña abierta para voluntarios y donantes");
-        desBanner.setText("Participa en nuestras jornadas solidarias comunitarias. Cada aporte o tiempo compartido transforma familias.");
-        String fn = fundacionSeleccionada.getNombre().toLowerCase();
-        imgBanner.clearColorFilter();
-        imgBanner.setBackgroundColor(Color.WHITE);
-        imgBanner.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        imgBanner.setPadding(20, 20, 20, 20);
-
-        if (fn.contains("alalay")) {
-            imgBanner.setImageResource(R.drawable.logo_alalay);
-        } else if (fn.contains("pallini") || fn.contains("palliri")) {
-            imgBanner.setImageResource(R.drawable.logo_palliri);
-        } else {
-            imgBanner.setImageResource(R.drawable.logo_alalay);
-        }
-
-        btnBanner.setText("Sumarse como Voluntario");
-        btnBanner.setOnClickListener(v -> Toast.makeText(this, "Gracias por tu interés en sumarte a " + fundacionSeleccionada.getNombre(), Toast.LENGTH_SHORT).show());
-        contenedorContenido.addView(banner);
-
         // 2. Título de sección
         TextView subtitulo = new TextView(this);
         subtitulo.setText("Últimas Novedades y Actividades");
@@ -255,6 +277,7 @@ public class FundacionActivity extends AppCompatActivity {
             View tarjeta = inflater.inflate(R.layout.item_novedades, contenedorContenido, false);
             llenarTarjetaNovedad(tarjeta, entrada);
             contenedorContenido.addView(tarjeta);
+            agregarAccionEdicion(TAB_NOVEDADES, entrada);
         }
     }
 
@@ -303,23 +326,6 @@ public class FundacionActivity extends AppCompatActivity {
     private void renderizarTrabajos() {
         LayoutInflater inflater = LayoutInflater.from(this);
 
-        // 1. Tarjeta de Métricas e Impacto (Inspirado en la pantalla de Analytics/Trabajos)
-        View metricsCard = inflater.inflate(R.layout.item_fundacion_trabajo, contenedorContenido, false);
-        ImageView imgIcon = metricsCard.findViewById(R.id.imgTrabajoIcono);
-        TextView txtTit = metricsCard.findViewById(R.id.txtTituloTrabajo);
-        TextView txtCat = metricsCard.findViewById(R.id.txtCategoriaTrabajo);
-        TextView txtDes = metricsCard.findViewById(R.id.txtDescripcionTrabajo);
-        TextView txtEst = metricsCard.findViewById(R.id.txtEstadoTrabajo);
-        TextView txtMet = metricsCard.findViewById(R.id.txtMetricaTrabajo);
-
-        imgIcon.setImageResource(android.R.drawable.ic_menu_sort_by_size);
-        txtTit.setText("Impacto Comunitario y Metas 2026");
-        txtCat.setText("AVANCE GENERAL");
-        txtDes.setText("Meta anual de asistencia: 85% completado. Gracias a donaciones continuas se mantienen comedores y centros activos.");
-        txtEst.setText("85% Logrado");
-        txtMet.setText("18K+ Beneficiados");
-        contenedorContenido.addView(metricsCard);
-
         // 2. Título de sección
         TextView subtitulo = new TextView(this);
         subtitulo.setText("Proyectos y Trabajos en Curso");
@@ -350,6 +356,7 @@ public class FundacionActivity extends AppCompatActivity {
             tMet.setText(trabajo.extraInfo.isEmpty() ? "Activo" : trabajo.extraInfo);
 
             contenedorContenido.addView(view);
+            agregarAccionEdicion(TAB_TRABAJOS, trabajo);
         }
     }
 
@@ -358,21 +365,6 @@ public class FundacionActivity extends AppCompatActivity {
     // =========================================================================
     private void renderizarPersonas() {
         LayoutInflater inflater = LayoutInflater.from(this);
-
-        // 1. Tarjeta resumen de la comunidad
-        View summaryCard = inflater.inflate(R.layout.item_fundacion_persona, contenedorContenido, false);
-        TextView init = summaryCard.findViewById(R.id.txtInicialPersona);
-        TextView nom = summaryCard.findViewById(R.id.txtNombrePersona);
-        TextView car = summaryCard.findViewById(R.id.txtCargoPersona);
-        TextView det = summaryCard.findViewById(R.id.txtDetallePersona);
-        TextView bad = summaryCard.findViewById(R.id.txtRolBadgePersona);
-
-        init.setText("👥");
-        nom.setText("Comunidad y Voluntariado Activo");
-        car.setText("Más de 120 personas comprometidas");
-        det.setText("Equipo técnico, voluntarios permanentes y familias líderes.");
-        bad.setText("Comunidad");
-        contenedorContenido.addView(summaryCard);
 
         // 2. Título de sección
         TextView subtitulo = new TextView(this);
@@ -407,6 +399,7 @@ public class FundacionActivity extends AppCompatActivity {
             }
 
             contenedorContenido.addView(view);
+            agregarAccionEdicion(TAB_PERSONAS, persona);
         }
     }
 
@@ -423,84 +416,232 @@ public class FundacionActivity extends AppCompatActivity {
     // =========================================================================
     //  DIALOGO DE GESTIÓN EXCLUSIVO PARA EL CREADOR / ADMINISTRADOR
     // =========================================================================
+    private boolean puedeEditarFicha() {
+        return esCreador && !guardando && fundacionSeleccionada.perteneceA(session.getUserId());
+    }
+
     private void mostrarDialogoGestionCreador() {
-        String[] opciones = new String[]{
-                "📢 Publicar Nueva Novedad / Actividad",
-                "💼 Registrar Nuevo Trabajo / Proyecto",
-                "👤 Agregar Integrante o Voluntario",
-                "📊 Ir al Panel de Donaciones y Necesidades"
-        };
-
+        if (!puedeEditarFicha()) return;
         new AlertDialog.Builder(this)
-                .setTitle("Gestión de " + fundacionSeleccionada.getNombre())
-                .setItems(opciones, (dialog, which) -> {
-                    if (which == 0) {
-                        mostrarDialogoAgregarElemento(TAB_NOVEDADES, "Publicar Novedad", "Título de la noticia", "Categoría (ej: VOLUNTARIADO)");
-                    } else if (which == 1) {
-                        mostrarDialogoAgregarElemento(TAB_TRABAJOS, "Nuevo Proyecto o Trabajo", "Nombre del Proyecto", "Área (ej: NUTRICIÓN)");
-                    } else if (which == 2) {
-                        mostrarDialogoAgregarElemento(TAB_PERSONAS, "Agregar Persona / Voluntario", "Nombre completo", "Cargo / Rol (ej: Coordinador)");
-                    } else if (which == 3) {
-                        startActivity(new Intent(FundacionActivity.this, PanelFundacionActivity.class));
-                    }
-                })
-                .setNegativeButton("Cancelar", null)
-                .show();
-    }
-
-    private void mostrarDialogoAgregarElemento(int tabDestino, String tituloDialogo, String hintTitulo, String hintCategoria) {
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(50, 20, 50, 10);
-
-        final EditText edtTitulo = new EditText(this);
-        edtTitulo.setHint(hintTitulo);
-        layout.addView(edtTitulo);
-
-        final EditText edtCategoria = new EditText(this);
-        edtCategoria.setHint(hintCategoria);
-        layout.addView(edtCategoria);
-
-        final EditText edtDescripcion = new EditText(this);
-        edtDescripcion.setHint("Descripción o detalles");
-        layout.addView(edtDescripcion);
-
-        final EditText edtExtra = new EditText(this);
-        edtExtra.setHint(tabDestino == TAB_NOVEDADES ? "Link de YouTube (opcional)" : "Métrica o Rol (ej: 250 beneficiarios)");
-        layout.addView(edtExtra);
-
-        new AlertDialog.Builder(this)
-                .setTitle(tituloDialogo)
-                .setView(layout)
-                .setPositiveButton("Guardar y Publicar", (dialog, which) -> {
-                    String tit = edtTitulo.getText().toString().trim();
-                    String cat = edtCategoria.getText().toString().trim();
-                    String des = edtDescripcion.getText().toString().trim();
-                    String ext = edtExtra.getText().toString().trim();
-
-                    if (tit.isEmpty()) {
-                        Toast.makeText(this, "El título es obligatorio.", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-
-                    FundacionContenido.Entrada nuevaEntrada;
-                    if (tabDestino == TAB_NOVEDADES) {
-                        nuevaEntrada = new FundacionContenido.Entrada(tit, cat.isEmpty() ? "NOVEDAD" : cat.toUpperCase(), "Hoy", des, ext, "Publicado");
-                        contenido.novedades.add(0, nuevaEntrada);
-                    } else if (tabDestino == TAB_TRABAJOS) {
-                        nuevaEntrada = new FundacionContenido.Entrada(tit, cat.isEmpty() ? "PROYECTO" : cat.toUpperCase(), "En Ejecución", des, "", ext.isEmpty() ? "Activo" : ext);
-                        contenido.trabajos.add(0, nuevaEntrada);
+                .setTitle("Gestionar ficha pública")
+                .setItems(new String[]{"Editar información general", "Agregar novedad",
+                        "Agregar proyecto", "Agregar persona"}, (dialog, opcion) -> {
+                    if (opcion == 0) {
+                        mostrarEditorGeneral();
                     } else {
-                        nuevaEntrada = new FundacionContenido.Entrada(tit, cat.isEmpty() ? "Equipo" : cat, "Desde 2026", des, "", ext.isEmpty() ? "Voluntario" : ext);
-                        contenido.personas.add(0, nuevaEntrada);
+                        mostrarEditorEntrada(opcion - 1, null);
                     }
-
-                    Toast.makeText(this, "¡Contenido publicado correctamente!", Toast.LENGTH_SHORT).show();
-                    mostrarTab(tabDestino);
                 })
                 .setNegativeButton("Cancelar", null)
                 .show();
     }
+
+    private void mostrarEditorGeneral() {
+        LinearLayout form = nuevoFormulario();
+        EditText nombre = campoFicha(form, "Nombre", fundacionSeleccionada.getNombre(), InputType.TYPE_CLASS_TEXT);
+        EditText descripcion = campoFicha(form, "Descripción", fundacionSeleccionada.getDescripcion(),
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        EditText direccion = campoFicha(form, "Dirección", fundacionSeleccionada.getDireccion(), InputType.TYPE_CLASS_TEXT);
+        EditText ciudad = campoFicha(form, "Ciudad", fundacionSeleccionada.getCiudad(), InputType.TYPE_CLASS_TEXT);
+        EditText programas = campoFicha(form, "Programas", fundacionSeleccionada.getProgramas(),
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        EditText telefono = campoFicha(form, "Teléfono público", fundacionSeleccionada.getTelefono(), InputType.TYPE_CLASS_PHONE);
+        EditText correo = campoFicha(form, "Correo público", fundacionSeleccionada.getEmail(),
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        CheckBox publicarContacto = new CheckBox(this);
+        publicarContacto.setText("Mostrar el teléfono y correo en la ficha pública");
+        publicarContacto.setChecked(fundacionSeleccionada.muestraContacto());
+        form.addView(publicarContacto);
+
+        AlertDialog dialog = dialogoFicha("Información general", form).create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            if (valor(nombre).isEmpty()) {
+                nombre.setError("Ingresa el nombre de la fundación");
+                return;
+            }
+            Map<String, Object> cambios = new HashMap<>();
+            cambios.put("nombre", valor(nombre));
+            cambios.put("descripcion", valor(descripcion));
+            cambios.put("direccion", valor(direccion));
+            cambios.put("ciudad", valor(ciudad));
+            cambios.put("programas", valor(programas));
+            cambios.put("telefono", valor(telefono));
+            cambios.put("correo", valor(correo));
+            cambios.put("mostrar_contacto", publicarContacto.isChecked());
+            if (fundacionSeleccionada.getContenido() == null
+                    && !valor(nombre).equals(fundacionSeleccionada.getNombre())) {
+                cambios.put("contenido", contenido);
+            }
+            guardarFicha(dialog, cambios, tabActual);
+        }));
+        dialog.show();
+    }
+
+    private void agregarAccionEdicion(int tab, FundacionContenido.Entrada entrada) {
+        if (!esCreador) return;
+        Button editar = new Button(this);
+        editar.setText("Editar");
+        editar.setAllCaps(false);
+        editar.setContentDescription("Editar " + entrada.titulo);
+        editar.setOnClickListener(v -> mostrarEditorEntrada(tab, entrada));
+        contenedorContenido.addView(editar);
+    }
+
+    private List<FundacionContenido.Entrada> entradasDe(FundacionContenido.Contenido ficha, int tab) {
+        if (tab == TAB_NOVEDADES) return ficha.novedades;
+        if (tab == TAB_TRABAJOS) return ficha.trabajos;
+        return ficha.personas;
+    }
+
+    private void mostrarEditorEntrada(int tab, FundacionContenido.Entrada entrada) {
+        if (!puedeEditarFicha()) return;
+        String[] tipo = {"novedad", "proyecto", "persona"};
+        boolean esNueva = entrada == null;
+        LinearLayout form = nuevoFormulario();
+        EditText titulo = campoFicha(form, tab == TAB_PERSONAS ? "Nombre" : "Título",
+                esNueva ? "" : entrada.titulo, InputType.TYPE_CLASS_TEXT);
+        EditText categoria = campoFicha(form, tab == TAB_PERSONAS ? "Cargo" : "Categoría",
+                esNueva ? "" : entrada.categoria, InputType.TYPE_CLASS_TEXT);
+        EditText fecha = campoFicha(form, tab == TAB_TRABAJOS ? "Estado del proyecto" : "Fecha o periodo",
+                esNueva ? "" : entrada.fecha, InputType.TYPE_CLASS_TEXT);
+        EditText descripcion = campoFicha(form, "Descripción",
+                esNueva ? "" : entrada.descripcion, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        EditText extra = campoFicha(form, tab == TAB_TRABAJOS ? "Avance o impacto" : "Etiqueta",
+                esNueva ? "" : entrada.extraInfo, InputType.TYPE_CLASS_TEXT);
+        EditText video = tab == TAB_NOVEDADES ? campoFicha(form, "Enlace de YouTube",
+                esNueva || !entrada.tieneVideo() ? "" : "https://www.youtube.com/watch?v="
+                        + FundacionContenido.extraerIdYoutube(entrada.videoUrl),
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI) : null;
+
+        AlertDialog.Builder builder = dialogoFicha((esNueva ? "Agregar " : "Editar ") + tipo[tab], form);
+        if (!esNueva) {
+            builder.setNeutralButton("Eliminar", (dialog, which) -> confirmarEliminar(tab, entrada));
+        }
+        AlertDialog dialog = builder.create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            if (valor(titulo).isEmpty()) {
+                titulo.setError("Este campo es obligatorio");
+                return;
+            }
+            String enlace = video == null ? "" : valor(video);
+            String videoId = FundacionContenido.extraerIdYoutube(enlace);
+            if (!enlace.isEmpty() && videoId == null) {
+                video.setError("Ingresa un enlace válido de YouTube");
+                return;
+            }
+            FundacionContenido.Contenido cambios = contenido.copiar();
+            List<FundacionContenido.Entrada> lista = entradasDe(cambios, tab);
+            FundacionContenido.Entrada actualizada = new FundacionContenido.Entrada(
+                    valor(titulo), valor(categoria), valor(fecha), valor(descripcion),
+                    videoId == null ? "" : "https://www.youtube.com/watch?v=" + videoId, valor(extra));
+            if (esNueva) {
+                lista.add(0, actualizada);
+            } else {
+                lista.set(lista.indexOf(entrada), actualizada);
+            }
+            guardarFicha(dialog, Collections.singletonMap("contenido", cambios), tab);
+        }));
+        dialog.show();
+    }
+
+    private void confirmarEliminar(int tab, FundacionContenido.Entrada entrada) {
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Eliminar de la ficha pública")
+                .setMessage("Se quitará «" + entrada.titulo + "» de la ficha de la fundación.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Eliminar", null)
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            FundacionContenido.Contenido cambios = contenido.copiar();
+            entradasDe(cambios, tab).remove(entrada);
+            guardarFicha(dialog, Collections.singletonMap("contenido", cambios), tab);
+        }));
+        dialog.show();
+    }
+
+    private LinearLayout nuevoFormulario() {
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        int margen = Math.round(24 * getResources().getDisplayMetrics().density);
+        form.setPadding(margen, 0, margen, margen / 2);
+        return form;
+    }
+
+    private EditText campoFicha(LinearLayout form, String etiqueta, String valor, int inputType) {
+        TextView label = new TextView(this);
+        label.setText(etiqueta);
+        EditText campo = new EditText(this);
+        campo.setId(View.generateViewId());
+        label.setLabelFor(campo.getId());
+        campo.setInputType(inputType);
+        campo.setText(valor);
+        form.addView(label);
+        form.addView(campo);
+        return campo;
+    }
+
+    private AlertDialog.Builder dialogoFicha(String titulo, LinearLayout formulario) {
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(formulario);
+        return new AlertDialog.Builder(this).setTitle(titulo).setView(scroll)
+                .setNegativeButton("Cancelar", null).setPositiveButton("Guardar", null);
+    }
+
+    private String valor(EditText campo) {
+        return campo.getText().toString().trim();
+    }
+
+    private void guardarFicha(AlertDialog dialog, Map<String, Object> cambios, int tab) {
+        if (!puedeEditarFicha()) return;
+        Long revision = fundacionSeleccionada.getRevisionFicha();
+        if (revision == null) {
+            Toast.makeText(this, "Actualiza el esquema de Supabase para guardar la ficha.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        guardando = true;
+        dialog.setCancelable(false);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(false);
+        SupabaseClient.getInstance(this).getDbService()
+                .updateFichaFundacion("return=representation", "eq." + fundacionSeleccionada.getId(),
+                        "eq." + session.getUserId(), "eq." + revision, cambios)
+                .enqueue(new Callback<List<Fundacion>>() {
+                    @Override
+                    public void onResponse(Call<List<Fundacion>> call, Response<List<Fundacion>> response) {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (!response.isSuccessful() || response.body() == null) {
+                            errorGuardarFicha(dialog, "Supabase no pudo guardar la ficha. Intenta nuevamente.");
+                        } else if (response.body().size() != 1) {
+                            errorGuardarFicha(dialog, "La ficha cambió o ya no tienes acceso. Vuelve a abrirla antes de guardar.");
+                        } else {
+                            guardando = false;
+                            dialog.dismiss();
+                            tabActual = tab;
+                            mostrarFicha(response.body().get(0));
+                            Toast.makeText(FundacionActivity.this, "Ficha actualizada.", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(Call<List<Fundacion>> call, Throwable error) {
+                        if (!isFinishing() && !isDestroyed()) {
+                            errorGuardarFicha(dialog, "No pudimos confirmar el guardado. Revisa tu conexión.");
+                        }
+                    }
+                });
+    }
+
+    private void errorGuardarFicha(AlertDialog dialog, String mensaje) {
+        guardando = false;
+        dialog.setCancelable(true);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(true);
+        Toast.makeText(this, mensaje, Toast.LENGTH_LONG).show();
+    }
+
 
     private void abrirVideo(String url) {
         String videoId = FundacionContenido.extraerIdYoutube(url);
@@ -553,10 +694,7 @@ public class FundacionActivity extends AppCompatActivity {
     //  INFORMACIÓN GENERAL DE LA FUNDACIÓN
     // =========================================================================
     private void cargarFundacion() {
-        if (fundacionSeleccionada != null) {
-            mostrarInformacion();
-            return;
-        }
+        if (fundacionSeleccionada != null) return;
 
         switch (nombreFundacion) {
             case "Fundación Alalay":
@@ -602,7 +740,6 @@ public class FundacionActivity extends AppCompatActivity {
                 break;
         }
 
-        mostrarInformacion();
     }
 
     private void mostrarInformacion() {
@@ -612,8 +749,27 @@ public class FundacionActivity extends AppCompatActivity {
             txtTituloHeaderFundacion.setText(fundacionSeleccionada.getNombre());
         }
         txtDescripcionFundacion.setText(fundacionSeleccionada.getDescripcion());
-        txtDireccionFundacion.setText("Ubicación: " + fundacionSeleccionada.getDireccion());
-        txtProgramasFundacion.setText("Programas: " + fundacionSeleccionada.getProgramas());
+        String direccion = fundacionSeleccionada.getDireccion();
+        String ciudad = fundacionSeleccionada.getCiudad();
+        String ubicacion = direccion.isEmpty() ? ciudad : direccion;
+        if (!direccion.isEmpty() && !ciudad.isEmpty() && !direccion.equalsIgnoreCase(ciudad)) {
+            ubicacion += ", " + ciudad;
+        }
+        txtDireccionFundacion.setText("Ubicación: " + ubicacion);
+        txtDireccionFundacion.setVisibility(ubicacion.isEmpty() ? View.GONE : View.VISIBLE);
+        String programas = fundacionSeleccionada.getProgramas();
+        txtProgramasFundacion.setText("Programas: " + programas);
+        txtProgramasFundacion.setVisibility(programas.isEmpty() ? View.GONE : View.VISIBLE);
+        TextView contacto = findViewById(R.id.txtContactoFundacion);
+        String telefono = fundacionSeleccionada.getTelefono();
+        String correo = fundacionSeleccionada.getEmail();
+        String datosContacto = telefono == null || telefono.isEmpty() ? "" : "Teléfono: " + telefono;
+        if (correo != null && !correo.isEmpty()) {
+            datosContacto += (datosContacto.isEmpty() ? "" : "\n") + "Correo: " + correo;
+        }
+        contacto.setText(datosContacto);
+        contacto.setVisibility(fundacionSeleccionada.muestraContacto() && !datosContacto.isEmpty()
+                ? View.VISIBLE : View.GONE);
 
         ImageView imgLogo = findViewById(R.id.imgLogoHeaderFundacion);
         if (imgLogo != null) {

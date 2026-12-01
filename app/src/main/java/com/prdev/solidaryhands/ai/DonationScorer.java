@@ -96,7 +96,6 @@ public class DonationScorer {
         Map<String, Float> probEspecificos = new LinkedHashMap<>();
         Map<String, Float> probGenericos = new LinkedHashMap<>();
         Map<String, String> categoriaPorObjeto = new HashMap<>();
-        Map<String, Float> probPorCategoria = new LinkedHashMap<>();
         Map<String, Integer> vistasPorObjeto = new HashMap<>();
         Map<String, Float> rawLabelsMap = new LinkedHashMap<>();
 
@@ -129,7 +128,6 @@ public class DonationScorer {
                     Map<String, Float> destino = esOtros ? probGenericos : probEspecificos;
                     destino.merge(c.label, scoreAjustado * peso, Float::sum);
                     categoriaPorObjeto.putIfAbsent(c.label, c.category);
-                    probPorCategoria.merge(c.category, scoreAjustado * peso, Float::sum);
                     if (k < 3 && c.confidence >= 0.10f && vistosEnEstaFoto.add(c.label)) {
                         vistasPorObjeto.merge(c.label, 1, Integer::sum);
                     }
@@ -146,7 +144,6 @@ public class DonationScorer {
                 Map<String, Float> destino = item.isGeneric ? probGenericos : probEspecificos;
                 destino.merge(item.objectName, item.confidence * peso, Float::sum);
                 categoriaPorObjeto.put(item.objectName, item.formCategory);
-                probPorCategoria.merge(item.formCategory, item.confidence * peso, Float::sum);
                 if (vistosEnEstaFoto.add(item.objectName)) {
                     vistasPorObjeto.merge(item.objectName, 1, Integer::sum);
                 }
@@ -179,12 +176,6 @@ public class DonationScorer {
             r.objetoDetectado = mejorObjeto;
             r.confianzaObjeto = Math.min(1f, mejorProb);
             r.categoriaDetectada = categoriaPorObjeto.getOrDefault(mejorObjeto, "Otros");
-            if ("Otros".equals(r.categoriaDetectada)) {
-                String mejorCat = mejorCategoriaNoOtros(probPorCategoria);
-                if (mejorCat != null) {
-                    r.categoriaDetectada = mejorCat;
-                }
-            }
             r.coincideCategoria = !sinCategoriaPrevia
                     && categoriaDeclarada.equals(r.categoriaDetectada);
         }
@@ -238,6 +229,8 @@ public class DonationScorer {
             }
         }
 
+        resolverAmbiguedadPapelYTaza(r, rawLabelsMap);
+
         // ---------- 3) Puntuación del objeto ----------
         float condicion = puntajeCondicion(condicionDeclarada);
         float masaMediaDeclarada = pesoAcum > 0 ? masaCategoriaDeclarada / pesoAcum : 0f;
@@ -260,7 +253,9 @@ public class DonationScorer {
             }
         } else {
             r.puntuacionObjeto = condicion * 0.80f;
-            r.detalleObjeto = "No se identificó un objeto específico con suficiente certeza; puedes completar los campos manualmente.";
+            if (!r.reconocimientoAmbiguo) {
+                r.detalleObjeto = "No se identificó un objeto específico con suficiente certeza; puedes completar los campos manualmente.";
+            }
         }
 
         // ---------- 4) Final ----------
@@ -295,16 +290,31 @@ public class DonationScorer {
         return sb.toString();
     }
 
-    private static String mejorCategoriaNoOtros(Map<String, Float> probPorCategoria) {
-        String best = null;
-        float bestVal = 0f;
-        for (Map.Entry<String, Float> e : probPorCategoria.entrySet()) {
-            if (!"Otros".equals(e.getKey()) && e.getValue() > bestVal) {
-                bestVal = e.getValue();
-                best = e.getKey();
-            }
+    static void resolverAmbiguedadPapelYTaza(ScoreResult resultado, Map<String, Float> etiquetas) {
+        if (resultado.identificadoPorEtiqueta) return;
+        String objeto = resultado.objetoDetectado;
+        if (!"Taza".equals(objeto) && !"Vajilla".equals(objeto) && !"Papel higiénico".equals(objeto)) {
+            return;
         }
-        return best;
+        boolean papel = false;
+        boolean taza = false;
+        for (Map.Entry<String, Float> etiqueta : etiquetas.entrySet()) {
+            if (etiqueta.getValue() < 0.75f) continue;
+            String nombre = etiqueta.getKey().toLowerCase(Locale.ROOT);
+            if (nombre.startsWith("v2:")) nombre = nombre.substring(3);
+            papel |= "papel higiénico".equals(nombre) || "toilet tissue".equals(nombre)
+                    || "toilet paper".equals(nombre);
+            taza |= "taza".equals(nombre) || "cup".equals(nombre) || "mug".equals(nombre);
+        }
+        if (!papel || !taza) return;
+
+        resultado.reconocimientoAmbiguo = true;
+        resultado.objetoDetectado = "";
+        resultado.categoriaDetectada = null;
+        resultado.coincideCategoria = false;
+        resultado.confianzaObjeto = 0f;
+        resultado.vistasCoincidentes = 0;
+        resultado.detalleObjeto = "Las fotos podrían mostrar papel higiénico o una taza. Confirma el objeto en el formulario.";
     }
 
     private static String describirCalidad(float score, float nitidezMin, float brillo) {

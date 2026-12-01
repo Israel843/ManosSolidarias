@@ -165,4 +165,19 @@
             android:textSize="14sp"
             android:textStyle="bold" />
     </RadioGroup>
+
+    <EditText
+        android:id="@+id/direccionRetiroDonacion"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_input"
+        android:hint="@string/destino_direccion_retiro"
+        android:inputType="textPostalAddress"
+        android:maxLength="300"
+        android:minHeight="56dp"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="10dp"
+        android:textColor="@color/home_ink"
+        android:visibility="gone" />
 </LinearLayout>

@@ -156,6 +156,15 @@
                     android:textSize="13sp"
                     android:textStyle="bold"/>
 
+                <TextView
+                    android:id="@+id/txtContactoFundacion"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+
                 <!-- BANNER DE CREADOR (SOLO VISIBLE SI ES EL CREADOR/ADMIN) -->
                 <LinearLayout
                     android:id="@+id/bannerModoCreador"
@@ -181,7 +190,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:layout_marginStart="8dp"
-                        android:text="Modo Creador: Tienes permisos para publicar novedades, trabajos y miembros."
+                        android:text="Gestiona la información que ven los donantes."
                         android:textColor="@color/sh_primary"
                         android:textSize="12sp"
                         android:textStyle="bold"/>
@@ -192,7 +201,7 @@
                         android:layout_height="36dp"
                         android:background="@drawable/bg_button"
                         android:backgroundTint="@color/sh_primary"
-                        android:text="+ Agregar"
+                        android:text="Gestionar ficha"
                         android:textColor="@color/white"
                         android:textSize="11sp"
                         android:textAllCaps="false"/>

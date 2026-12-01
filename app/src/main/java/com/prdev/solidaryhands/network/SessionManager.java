@@ -74,8 +74,11 @@ public class SessionManager {
     }
 
     public void updateFoundationName(String foundationName) {
-        if (foundationName == null || foundationName.trim().isEmpty()) return;
-        editor.putString(KEY_FOUNDATION_NAME, foundationName.trim());
+        if (foundationName == null || foundationName.trim().isEmpty()) {
+            editor.remove(KEY_FOUNDATION_NAME);
+        } else {
+            editor.putString(KEY_FOUNDATION_NAME, foundationName.trim());
+        }
         editor.apply();
     }
 

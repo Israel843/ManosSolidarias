@@ -1,0 +1,24 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/historialScreen"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/bg_donacion_footer" android:orientation="vertical">
+    <include layout="@layout/historial_encabezado" />
+
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:fillViewport="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:padding="16dp">
+            <TextView android:id="@+id/avisosDonacionEstado"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite" android:textColor="@color/text_secondary"
+                android:textSize="15sp" />
+            <LinearLayout android:id="@+id/avisosDonacionLista"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" />
+            <Button android:id="@+id/avisosDonacionMas"
+                style="@style/Widget.Solidaryhands.Panel.Accion"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="@string/avisos_donacion_mas" android:visibility="gone" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

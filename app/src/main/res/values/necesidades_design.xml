@@ -1,0 +1,29 @@
+<resources>
+    <plurals name="necesidades_resultados">
+        <item quantity="one">%d necesidad</item>
+        <item quantity="other">%d necesidades</item>
+    </plurals>
+    <string name="necesidades_resultados_categoria">%1$s · %2$s</string>
+    <string name="necesidades_categoria_general">Donación en especie</string>
+    <string name="necesidades_meta">Meta: %1$s</string>
+    <string name="necesidades_urgencia_alta">Urgencia alta</string>
+    <string name="necesidades_urgencia_media">Urgencia media</string>
+    <string name="necesidades_urgencia_baja">Urgencia baja</string>
+    <string name="necesidades_donar_a">Donar %1$s a %2$s</string>
+    <style name="Widget.Solidaryhands.Necesidades.Filtro" parent="Widget.Material3.Chip.Filter">
+        <item name="android:textColor">@color/home_petrol</item>
+        <item name="checkedIconTint">@color/home_petrol</item>
+        <item name="chipBackgroundColor">@color/necesidades_filtro_fondo</item>
+        <item name="chipStrokeColor">@color/input_border</item>
+        <item name="chipCornerRadius">14dp</item>
+        <item name="ensureMinTouchTargetSize">true</item>
+    </style>
+    <style name="Widget.Solidaryhands.Necesidades.Etiqueta" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingHorizontal">10dp</item>
+        <item name="android:paddingVertical">4dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+</resources>

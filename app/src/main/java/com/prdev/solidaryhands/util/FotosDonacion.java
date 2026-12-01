@@ -23,22 +23,28 @@ public final class FotosDonacion {
     public static void guardar(Context context, Donacion donacion, Uri origen) {
         File destino = archivo(context, donacion);
         if (origen == null || destino == null) return;
+        guardarJpeg(context, origen, destino, 1000);
+    }
+
+    static boolean guardarJpeg(Context context, Uri origen, File destino, int maxLado) {
         File carpeta = destino.getParentFile();
-        if (!carpeta.isDirectory() && !carpeta.mkdirs() && !carpeta.isDirectory()) return;
+        if (!carpeta.isDirectory() && !carpeta.mkdirs() && !carpeta.isDirectory()) return false;
 
         AtomicFile foto = new AtomicFile(destino);
         FileOutputStream salida = null;
         Bitmap bitmap = null;
         try {
-            bitmap = ImagenUtil.cargarBitmap(context, origen, 1000);
+            bitmap = ImagenUtil.cargarBitmap(context, origen, maxLado);
             salida = foto.startWrite();
             if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 85, salida)) {
                 throw new IOException("No se pudo comprimir la portada de la donación.");
             }
             foto.finishWrite(salida);
+            return true;
         } catch (Exception error) {
             if (salida != null) foto.failWrite(salida);
             Log.w("FotosDonacion", "No se pudo guardar la portada");
+            return false;
         } finally {
             if (bitmap != null) bitmap.recycle();
         }

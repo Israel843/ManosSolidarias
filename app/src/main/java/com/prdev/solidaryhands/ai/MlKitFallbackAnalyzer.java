@@ -150,6 +150,7 @@ public class MlKitFallbackAnalyzer {
         add("trash can", "Basurero", "Higiene y limpieza", false);
         add("spray bottle", "Rociador", "Higiene y limpieza", false);
         add("toilet paper", "Papel higiénico", "Higiene y limpieza", false);
+        add("toilet tissue", "Papel higiénico", "Higiene y limpieza", false);
         add("hand sanitizer", "Alcohol en gel", "Higiene y limpieza", false);
         add("diaper", "Pañal", "Higiene y limpieza", false);
         add("brush", "Cepillo", "Higiene y limpieza", false);

@@ -4,6 +4,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- NUEVO: cámara dentro de la app -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -43,6 +44,13 @@
         <activity
             android:name=".DetalleDonacionActivity"
             android:exported="false"/>
+        <activity
+            android:name=".NotificacionesDonacionActivity"
+            android:exported="false" />
+        <service
+            android:name=".util.FotosDonacionJob"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <activity
             android:name=".FundacionActivity"
             android:exported="false"/>

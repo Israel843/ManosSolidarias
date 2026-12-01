@@ -1,31 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background"
+    android:background="@color/home_ivory"
     android:orientation="vertical">
 
     <LinearLayout
         android:id="@+id/necesidadesHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minHeight="68dp"
+        android:background="@drawable/bg_home_header"
+        android:minHeight="76dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="18dp">
+        android:paddingHorizontal="12dp"
+        android:paddingBottom="16dp">
 
         <ImageButton
             android:id="@+id/btnVolverNecesidades"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="@android:color/transparent"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Volver"
-            android:src="@drawable/ic_back" />
+            android:src="@drawable/ic_back"
+            app:tint="@color/white" />
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
+            android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -33,41 +37,80 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Necesidades activas"
-                android:textColor="@color/text_primary"
-                android:textSize="23sp"
+                android:textColor="@color/white"
+                android:textSize="24sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Encuentra dónde tu ayuda hace más falta"
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp" />
+                android:layout_marginTop="3dp"
+                android:text="Solicitudes de las fundaciones"
+                android:textColor="@color/home_mint"
+                android:textSize="13sp" />
         </LinearLayout>
 
-        <Button
+        <ImageButton
             android:id="@+id/btnActualizarNecesidades"
-            android:layout_width="wrap_content"
-            android:layout_height="44dp"
-            android:background="@android:color/transparent"
-            android:minWidth="0dp"
-            android:paddingHorizontal="8dp"
-            android:text="Actualizar"
-            android:textAllCaps="false"
-            android:textColor="@color/sh_primary"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Actualizar necesidades"
+            android:src="@drawable/ic_necesidades_actualizar"
+            app:tint="@color/white" />
     </LinearLayout>
+
+    <HorizontalScrollView
+        android:id="@+id/filtrosNecesidadesScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:clipToPadding="false"
+        android:fillViewport="false"
+        android:scrollbars="none">
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/grupoFiltrosNecesidades"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="18dp"
+            app:selectionRequired="true"
+            app:singleSelection="true"
+            app:singleLine="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/filtroTodas"
+                style="@style/Widget.Solidaryhands.Necesidades.Filtro"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="Todas" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/filtroUrgentes"
+                style="@style/Widget.Solidaryhands.Necesidades.Filtro"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Urgencia alta" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/filtroCoinciden"
+                style="@style/Widget.Solidaryhands.Necesidades.Filtro"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Para mí" />
+        </com.google.android.material.chip.ChipGroup>
+    </HorizontalScrollView>
 
     <TextView
         android:id="@+id/txtResumenCoincidencias"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="18dp"
-        android:layout_marginBottom="12dp"
-        android:background="@drawable/bg_surface_soft"
-        android:padding="14dp"
-        android:textColor="@color/sh_primary_dark"
+        android:layout_marginTop="5dp"
+        android:layout_marginBottom="8dp"
+        android:accessibilityLiveRegion="polite"
+        android:textColor="@color/text_secondary"
         android:textSize="13sp" />
 
     <ProgressBar
@@ -80,11 +123,25 @@
         android:indeterminateTint="@color/sh_primary"
         android:visibility="gone" />
 
+    <ScrollView
+        android:id="@+id/necesidadesScroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="18dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="10dp">
+
     <LinearLayout
         android:id="@+id/contenedorEstadoNecesidades"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_margin="18dp"
         android:background="@drawable/bg_card"
         android:gravity="center"
         android:orientation="vertical"
@@ -110,22 +167,27 @@
             android:textAllCaps="false"
             android:textColor="@color/sh_primary_dark"
             android:textStyle="bold" />
-    </LinearLayout>
 
-    <ScrollView
-        android:id="@+id/necesidadesScroll"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:clipToPadding="false">
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDonarDesdeEstado"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:minHeight="50dp"
+            android:text="Hacer una donación"
+            android:textAllCaps="false"
+            android:textStyle="bold"
+            android:visibility="gone"
+            app:backgroundTint="@color/home_petrol"
+            app:cornerRadius="14dp" />
+    </LinearLayout>
 
         <LinearLayout
             android:id="@+id/contenedorNecesidadesActivas"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingHorizontal="18dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="22dp" />
+            android:orientation="vertical" />
+    </LinearLayout>
     </ScrollView>
+
 </LinearLayout>

@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.Interceptor;
+import okhttp3.Call;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -23,6 +24,11 @@ public class SupabaseClient {
     private static SupabaseClient instance;
     private final SupabaseAuthService authService;
     private final SupabaseDbService dbService;
+    private final OkHttpClient okHttpClient;
+    public static final class CuentaSolicitud {
+        private final String usuarioId;
+        public CuentaSolicitud(String usuarioId) { this.usuarioId = usuarioId; }
+    }
 
     private final Context appContext;
     // Cliente simple (sin interceptores) para renovar el token
@@ -35,21 +41,27 @@ public class SupabaseClient {
         this.appContext = context;
 
         HttpLoggingInterceptor loggingInterceptor = new HttpLoggingInterceptor();
-        loggingInterceptor.setLevel(HttpLoggingInterceptor.Level.BODY);
+        loggingInterceptor.setLevel(HttpLoggingInterceptor.Level.BASIC);
 
         Interceptor headerInterceptor = chain -> {
             Request original = chain.request();
             SessionManager session = SessionManager.getInstance(appContext);
+            CuentaSolicitud cuenta = original.tag(CuentaSolicitud.class);
+            if (cuenta != null && !cuenta.usuarioId.equals(session.getUserId())) {
+                throw new IOException("La cuenta de la solicitud cambió");
+            }
 
             // Las rutas /auth/v1/ (login, registro) SOLO llevan el apikey.
             // Antes se les enviaba también un Authorization con un token viejo o con la
             // clave pública, y eso podía hacer fallar el inicio de sesión.
             boolean esAuth = original.url().encodedPath().startsWith("/auth/v1/");
             boolean authExplicito = original.header("Authorization") != null;
+            MediaType tipo = original.body() == null ? null : original.body().contentType();
+            String tipoContenido = tipo == null ? "application/json" : tipo.toString();
 
             Request.Builder builder = original.newBuilder()
                     .header("apikey", SupabaseConfig.SUPABASE_ANON_KEY)
-                    .header("Content-Type", "application/json");
+                    .header("Content-Type", tipoContenido);
 
             if (!esAuth && !authExplicito) {
                 String token = session.getAccessToken();
@@ -58,18 +70,22 @@ public class SupabaseClient {
                 }
             }
 
+            if (cuenta != null && !cuenta.usuarioId.equals(session.getUserId())) {
+                throw new IOException("La cuenta de la solicitud cambió");
+            }
             Response response = chain.proceed(builder.build());
 
             // Si el token venció (401), lo renovamos con el refresh token y reintentamos 1 vez
-            if (response.code() == 401 && !esAuth && !authExplicito) {
+            if (response.code() == 401 && !esAuth && !authExplicito
+                    && (cuenta == null || cuenta.usuarioId.equals(session.getUserId()))) {
                 String refresh = session.getRefreshToken();
                 if (refresh != null && !refresh.isEmpty()) {
                     String nuevoToken = renovarToken(refresh);
-                    if (nuevoToken != null) {
+                    if (nuevoToken != null && (cuenta == null || cuenta.usuarioId.equals(session.getUserId()))) {
                         response.close();
                         Request reintento = original.newBuilder()
                                 .header("apikey", SupabaseConfig.SUPABASE_ANON_KEY)
-                                .header("Content-Type", "application/json")
+                                .header("Content-Type", tipoContenido)
                                 .header("Authorization", "Bearer " + nuevoToken)
                                 .build();
                         return chain.proceed(reintento);
@@ -79,7 +95,7 @@ public class SupabaseClient {
             return response;
         };
 
-        OkHttpClient okHttpClient = new OkHttpClient.Builder()
+        okHttpClient = new OkHttpClient.Builder()
                 .addInterceptor(headerInterceptor)
                 .addInterceptor(loggingInterceptor)
                 .connectTimeout(30, TimeUnit.SECONDS)
@@ -120,8 +136,9 @@ public class SupabaseClient {
                 if (nuevoAcceso.isEmpty()) {
                     return null;
                 }
-                SessionManager.getInstance(appContext).updateTokens(
-                        nuevoAcceso, nuevoRefresh.isEmpty() ? null : nuevoRefresh);
+                SessionManager sesion = SessionManager.getInstance(appContext);
+                if (!refreshToken.equals(sesion.getRefreshToken())) return null;
+                sesion.updateTokens(nuevoAcceso, nuevoRefresh.isEmpty() ? null : nuevoRefresh);
                 return nuevoAcceso;
             }
         } catch (IOException | JSONException e) {
@@ -142,5 +159,9 @@ public class SupabaseClient {
 
     public SupabaseDbService getDbService() {
         return dbService;
+    }
+
+    public Call nuevaSolicitud(Request solicitud) {
+        return okHttpClient.newCall(solicitud);
     }
 }

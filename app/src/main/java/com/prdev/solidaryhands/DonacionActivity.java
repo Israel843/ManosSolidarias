@@ -6,6 +6,7 @@ import android.content.Context;
 import android.os.Bundle;
 import android.content.Intent;
 import android.net.Uri;
+import android.util.Log;
 import android.view.View;
 import android.widget.*;
 import android.graphics.Bitmap;
@@ -14,12 +15,14 @@ import com.bumptech.glide.Glide;
 import com.prdev.solidaryhands.ai.ColorExtractor;
 import com.prdev.solidaryhands.ai.DonationScorer;
 import com.prdev.solidaryhands.ai.ScoreResult;
+import com.prdev.solidaryhands.models.Donacion;
 import com.prdev.solidaryhands.models.EstadoDonacion;
 import com.prdev.solidaryhands.models.DonacionSupabase;
 import com.prdev.solidaryhands.models.Fundacion;
 import com.prdev.solidaryhands.network.SessionManager;
 import com.prdev.solidaryhands.network.SupabaseClient;
 import com.prdev.solidaryhands.util.FotosDonacion;
+import com.prdev.solidaryhands.util.FotosDonacionServicio;
 import com.prdev.solidaryhands.util.ImagenUtil;
 
 import java.io.File;
@@ -44,6 +47,7 @@ public class DonacionActivity extends Activity {
     private Spinner spnUnidad;
     private Spinner spnCondicion;
     private RadioGroup listaEntrega;
+    private EditText direccionRetiro;
     private RadioGroup listaFundaciones;
     private boolean enDestino;
     private boolean cargandoFundaciones;
@@ -58,6 +62,7 @@ public class DonacionActivity extends Activity {
     // PASO 2
     private ImageView[] imagenes = new ImageView[4];
     private Uri[] fotos = new Uri[4];
+    private List<Bitmap> fotosDecodificadas;
 
     private TextView resumen, detalles;
     private Button verDetalles, analizar, enviar, enviarDestino;
@@ -89,6 +94,7 @@ public class DonacionActivity extends Activity {
         fundacion = getIntent().getStringExtra("fundacionSugerida");
         fundacionId = getIntent().getLongExtra("fundacionIdSugerida", -1L);
         necesidadId = getIntent().getLongExtra("necesidadIdSugerida", -1L);
+        mostrarContextoNecesidad(getIntent().getStringExtra("cantidadNecesidad"));
 
         scorer = new DonationScorer(this);
 
@@ -120,6 +126,22 @@ public class DonacionActivity extends Activity {
             mostrarResumen(savedInstanceState.getString("resumen"), savedInstanceState.getString("detalles"));
         }
         if (savedInstanceState != null && savedInstanceState.getBoolean("destino") && ultimoResultado != null) mostrarPaso(true);
+    }
+
+    private void mostrarContextoNecesidad(String cantidadNecesidad) {
+        View contexto = findViewById(R.id.contextoNecesidad);
+        if (necesidadId <= 0 || fundacion == null || fundacion.trim().isEmpty()) {
+            contexto.setVisibility(View.GONE);
+            return;
+        }
+        contexto.setVisibility(View.VISIBLE);
+        TextView detalle = findViewById(R.id.txtContextoNecesidad);
+        String texto = fundacion;
+        if (categoria != null && !categoria.trim().isEmpty()) texto += " · " + categoria;
+        if (cantidadNecesidad != null && !cantidadNecesidad.trim().isEmpty()) {
+            texto += " · Meta: " + cantidadNecesidad;
+        }
+        detalle.setText(texto);
     }
 
     @Override
@@ -170,11 +192,14 @@ public class DonacionActivity extends Activity {
     private void actualizarEnvio() {
         boolean tieneFundacion = listaFundaciones.getCheckedRadioButtonId() != View.NO_ID;
         boolean tieneEntrega = listaEntrega.getCheckedRadioButtonId() != View.NO_ID;
+        boolean retiro = listaEntrega.getCheckedRadioButtonId() == R.id.entregaRetiro;
+        direccionRetiro.setVisibility(retiro ? View.VISIBLE : View.GONE);
         enviarDestino.setEnabled(enDestino && ultimoResultado != null
                 && tieneFundacion && tieneEntrega && !enviando);
         TextView aviso = findViewById(R.id.destinoAviso);
         aviso.setText(!tieneFundacion ? R.string.destino_elige_fundacion
-                : tieneEntrega ? R.string.destino_revisar : R.string.destino_elige_entrega);
+                : !tieneEntrega ? R.string.destino_elige_entrega
+                : retiro ? R.string.destino_revisar : R.string.destino_encuentro_aviso);
     }
 
     @Override
@@ -214,6 +239,7 @@ public class DonacionActivity extends Activity {
         spnUnidad = vista.findViewById(R.id.spnUnidad);
         spnCondicion = vista.findViewById(R.id.spnCondicion);
         listaEntrega = vista.findViewById(R.id.entregaOpciones);
+        direccionRetiro = vista.findViewById(R.id.direccionRetiroDonacion);
         listaFundaciones = vista.findViewById(R.id.fundaciones);
         enviarDestino = findViewById(R.id.enviarDonacion);
 
@@ -270,6 +296,11 @@ public class DonacionActivity extends Activity {
                     || listaFundaciones.getCheckedRadioButtonId() == View.NO_ID) return;
             RadioButton opcion = listaEntrega.findViewById(listaEntrega.getCheckedRadioButtonId());
             if (opcion == null) return;
+            if (opcion.getId() == R.id.entregaRetiro && direccionRetiro.getText().toString().trim().isEmpty()) {
+                direccionRetiro.setError(getString(R.string.destino_direccion_faltante));
+                direccionRetiro.requestFocus();
+                return;
+            }
             guardarDatos();
             entrega = opcion.getText().toString();
             registrarDonacion();
@@ -317,7 +348,7 @@ public class DonacionActivity extends Activity {
                 listaFundaciones.clearCheck();
                 listaFundaciones.removeAllViews();
                 for (Fundacion item : respuesta.body()) {
-                    if (item.getId() == null || item.getNombre().trim().isEmpty()) continue;
+                    if (item.getId() == null || !item.tieneFundador() || item.getNombre().trim().isEmpty()) continue;
                     RadioButton opcion = (RadioButton) getLayoutInflater()
                             .inflate(R.layout.item_donacion_fundacion, listaFundaciones, false);
                     opcion.setId(View.generateViewId());
@@ -572,9 +603,13 @@ public class DonacionActivity extends Activity {
 
     // Muestra la foto en el recuadro (quita el padding/tinte del icono de camara)
     private void mostrarMiniatura(ImageView imageView, Uri uri) {
-        imageView.setPadding(0, 0, 0, 0);
+        int padding = uri == null ? Math.round(22 * getResources().getDisplayMetrics().density) : 0;
+        imageView.setPadding(padding, padding, padding, padding);
         imageView.setImageTintList(null);
-        imageView.setImageURI(uri);
+        Glide.with(this).load(uri)
+                .fallback(android.R.drawable.ic_menu_camera)
+                .error(android.R.drawable.ic_menu_camera)
+                .centerCrop().into(imageView);
     }
 
     private void avisarFotos(String mensaje) {
@@ -583,13 +618,19 @@ public class DonacionActivity extends Activity {
         Toast.makeText(this, mensaje, Toast.LENGTH_SHORT).show();
     }
 
-    private void invalidarAnalisis() {
+    private void limpiarSugerenciasIA() {
         if (edtTipoObjeto.getText().toString().equals(tipoIA)) edtTipoObjeto.setText("");
         if (edtDescripcion.getText().toString().equals(descripcionIA)) edtDescripcion.setText("");
         if (spnCategoria.getSelectedItem().equals(categoriaIA)) spnCategoria.setSelection(0);
         tipoIA = descripcionIA = categoriaIA = null;
+    }
+
+    private void invalidarAnalisis() {
+        limpiarSugerenciasIA();
         analisisId++;
         fotosAnalizadas = false;
+        fotosDecodificadas = null;
+        ultimoResultado = null;
         analizar.setEnabled(true);
         enviar.setEnabled(true);
         mostrarResumen("Cuando tengas las tres fotos, pulsa Analizar imágenes.", "");
@@ -613,61 +654,78 @@ public class DonacionActivity extends Activity {
         final String categoriaDeclarada = paraEnviar ? categoria : null;
         final String condicionDeclarada = paraEnviar ? condicion : null;
 
-        // 1) Cargar las fotos en un hilo aparte
+        if (fotosDecodificadas != null) {
+            evaluarFotos(idActual, paraEnviar, categoriaDeclarada, condicionDeclarada);
+            return;
+        }
+
         new Thread(() -> {
-
-            final List<Bitmap> bitmaps = new ArrayList<>();
-
-            try {
-                for (Uri uri : copiaFotos) {
-                    if (uri != null) {
-                        bitmaps.add(ImagenUtil.cargarBitmap(DonacionActivity.this, uri, 960));
-                    }
+            List<Bitmap> bitmaps = new ArrayList<>(copiaFotos.length);
+            for (int i = 0; i < copiaFotos.length; i++) {
+                Uri uri = copiaFotos[i];
+                if (uri == null && i == copiaFotos.length - 1) continue;
+                try {
+                    if (uri == null) throw new java.io.IOException("Falta una foto obligatoria");
+                    bitmaps.add(ImagenUtil.cargarBitmap(this, uri, 960));
+                } catch (Exception error) {
+                    Log.w("DonacionFotos", "No se pudo abrir la foto " + NOMBRES_FOTO[i], error);
+                    int indice = i;
+                    runOnUiThread(() -> {
+                        if (!analisisVigente(idActual)) return;
+                        fotos[indice] = null;
+                        ultimoResultado = null;
+                        ImageView imagen = imagenes[indice];
+                        mostrarMiniatura(imagen, null);
+                        String mensaje = indice == fotos.length - 1
+                                ? "Quitamos la foto extra porque no se pudo abrir. Puedes volver a analizar con las tres obligatorias."
+                                : "No se pudo abrir «" + NOMBRES_FOTO[indice]
+                                        + "». Vuelve a elegir solo esa foto y analiza de nuevo.";
+                        mostrarErrorAnalisis(mensaje);
+                        imagen.requestRectangleOnScreen(new android.graphics.Rect(0, 0, imagen.getWidth(), imagen.getHeight()));
+                    });
+                    return;
                 }
-            } catch (Exception e) {
-                runOnUiThread(() -> {
-                    if (idActual != analisisId || isFinishing()) return;
-                    mostrarErrorAnalisis(
-                            "No se pudieron leer las fotografías. Vuelve a seleccionarlas.");
-                });
-                return;
             }
-
-            // 2) Analizarlas con Google ML Kit
             runOnUiThread(() -> {
-                if (idActual != analisisId || isFinishing()) return;
-
-
-
-                scorer.evaluate(bitmaps, categoriaDeclarada, condicionDeclarada, resultado -> {
-                    if (idActual != analisisId || isFinishing()) return;
-                    analizar.setEnabled(true);
-                    enviar.setEnabled(true);
-                    if ("Error".equals(resultado.motor)) {
-                        mostrarErrorAnalisis("Vuelve a analizar las fotos.");
-                    } else if (!paraEnviar) {
-                        aplicarSugerencias(resultado);
-                    } else if (!categoriaDeclarada.equals(spnCategoria.getSelectedItem())
-                            || !condicionDeclarada.equals(spnCondicion.getSelectedItem())) {
-                        mostrarResumen("Cambiaste los datos durante la evaluación. Revisa y vuelve a enviar.", "");
-                    } else if (resultado.nivel == 0) {
-                        mostrarResumen("Revisa las fotos o la categoría antes de enviar.", resultado.detalleObjeto);
-                        avisarFotos(resumen.getText().toString());
-                    } else if (validarPaso1()) {
-                        guardarDatos();
-                        ultimoResultado = resultado;
-                        String estado = resultado.nivel == 2 ? "Aprobada para envío" : "Con observaciones";
-                        String balance = "Calidad de fotos · " + formatoPuntaje(resultado.calidadFotos)
-                                + "/10\nEvaluación del objeto · " + formatoPuntaje(resultado.puntuacionObjeto)
-                                + "/10\nPuntuación final · " + formatoPuntaje(resultado.puntuacionFinal)
-                                + "/10\n" + resultado.detalleObjeto;
-                        mostrarResumen(estado, balance);
-                        mostrarPaso(true);
-                    }
-                });
+                if (!analisisVigente(idActual)) return;
+                fotosDecodificadas = bitmaps;
+                evaluarFotos(idActual, paraEnviar, categoriaDeclarada, condicionDeclarada);
             });
+        }, "lectura-fotos-donacion").start();
+    }
 
-        }).start();
+    private boolean analisisVigente(int idActual) {
+        return idActual == analisisId && !isFinishing() && !isDestroyed();
+    }
+
+    private void evaluarFotos(int idActual, boolean paraEnviar, String categoriaDeclarada,
+                              String condicionDeclarada) {
+        scorer.evaluate(fotosDecodificadas, categoriaDeclarada, condicionDeclarada, resultado -> {
+            if (!analisisVigente(idActual)) return;
+            analizar.setEnabled(true);
+            enviar.setEnabled(true);
+            if ("Error".equals(resultado.motor)) {
+                mostrarErrorAnalisis("Vuelve a analizar las fotos.");
+            } else if (!paraEnviar) {
+                aplicarSugerencias(resultado);
+            } else if (!categoriaDeclarada.equals(spnCategoria.getSelectedItem())
+                    || !condicionDeclarada.equals(spnCondicion.getSelectedItem())) {
+                mostrarResumen("Cambiaste los datos durante la evaluación. Revisa y vuelve a enviar.", "");
+            } else if (resultado.nivel == 0) {
+                mostrarResumen("Revisa las fotos o la categoría antes de enviar.", resultado.detalleObjeto);
+                avisarFotos(resumen.getText().toString());
+            } else if (validarPaso1()) {
+                guardarDatos();
+                ultimoResultado = resultado;
+                String estado = resultado.nivel == 2 ? "Aprobada para envío" : "Con observaciones";
+                String balance = "Calidad de fotos · " + formatoPuntaje(resultado.calidadFotos)
+                        + "/10\nEvaluación del objeto · " + formatoPuntaje(resultado.puntuacionObjeto)
+                        + "/10\nPuntuación final · " + formatoPuntaje(resultado.puntuacionFinal)
+                        + "/10\n" + resultado.detalleObjeto;
+                mostrarResumen(estado, balance);
+                mostrarPaso(true);
+            }
+        });
     }
 
     private void mostrarErrorAnalisis(String mensaje) {
@@ -687,7 +745,13 @@ public class DonacionActivity extends Activity {
         String sugerencia = ColorExtractor.formatObjectWithColor(r.objetoDetectado, r.colorDetectado);
         String calidad = "Calidad de fotos · " + formatoPuntaje(r.calidadFotos) + "/10\n" + r.detalleCalidad;
         String color = r.colorDetectado.isEmpty() ? "" : "\nColor predominante · " + r.colorDetectado;
-        String rawInfo = r.etiquetasRaw.isEmpty() ? "" : "\nEtiquetas ML Kit · " + r.etiquetasRaw;
+        String rawInfo = r.etiquetasRaw.isEmpty() ? "" : "\nEtiquetas de los modelos · " + r.etiquetasRaw;
+        if (r.reconocimientoAmbiguo) {
+            limpiarSugerenciasIA();
+            mostrarResumen("Confirma el objeto · Fotos " + formatoPuntaje(r.calidadFotos) + "/10",
+                    calidad + "\n" + r.detalleObjeto + rawInfo);
+            return;
+        }
         if (r.puedeSugerir()) {
             if (edtTipoObjeto.length() == 0) edtTipoObjeto.setText(tipoIA = r.objetoDetectado);
             if (edtDescripcion.length() == 0 && !sugerencia.isEmpty()) edtDescripcion.setText(descripcionIA = sugerencia);
@@ -703,7 +767,7 @@ public class DonacionActivity extends Activity {
                 seleccionarSpinner(spnCategoria, categoriaIA);
             }
             String fuente = r.identificadoPorEtiqueta ? "Texto de la etiqueta (ML Kit)"
-                    : "Google ML Kit · " + Math.round(100 * r.confianzaObjeto) + " %";
+                    : r.motor + " · " + Math.round(100 * r.confianzaObjeto) + " %";
             mostrarResumen("Posible " + r.objetoDetectado + " · Fotos " + formatoPuntaje(r.calidadFotos)
                     + "/10", calidad + "\nReconocimiento · " + fuente + color + rawInfo);
         } else {
@@ -776,6 +840,9 @@ public class DonacionActivity extends Activity {
                 userId, fundacionId, necesidadId > 0 ? necesidadId : null,
                 tipo, categoria, descripcionFinal, cantidadNumero, unidad,
                 condicion, entrega, puntaje, EstadoDonacion.ENVIADA);
+        if (listaEntrega.getCheckedRadioButtonId() == R.id.entregaRetiro) {
+            nuevaDonacion.setDireccionRetiro(direccionRetiro.getText().toString().trim());
+        }
 
         SupabaseClient.getInstance(this).getDbService()
                 .insertDonacion("return=representation", nuevaDonacion)
@@ -783,24 +850,37 @@ public class DonacionActivity extends Activity {
                     @Override
                     public void onResponse(Call<List<DonacionSupabase>> call,
                                            Response<List<DonacionSupabase>> response) {
-                        if (response.isSuccessful()) {
-                            List<DonacionSupabase> resultado = response.body();
-                            if (resultado != null && !resultado.isEmpty()) {
-                                nuevaDonacionLocal.setId(resultado.get(0).getId());
-                            }
-                            nuevaDonacionLocal.setEstado(EstadoDonacion.ENVIADA);
-                        } else {
-                            DonacionesRepositorio.agregar(DonacionActivity.this, nuevaDonacionLocal);
+                        List<DonacionSupabase> resultado = response.body();
+                        if (!response.isSuccessful() || resultado == null || resultado.size() != 1
+                                || resultado.get(0).getId() == null) {
+                            guardarEnvioNoConfirmado(nuevaDonacionLocal, fotoFrontal);
+                            return;
                         }
-                        guardarPortadaYMostrarHistorial(nuevaDonacionLocal, fotoFrontal);
+                        Donacion confirmada = resultado.get(0).toDonacion();
+                        confirmada.setFundacion(nuevaDonacionLocal.getFundacion());
+                        enviarDestino.setText("Subiendo fotografías...");
+                        FotosDonacionServicio.subir(DonacionActivity.this, confirmada,
+                                fotos, (pendientes, noGuardadas) -> {
+                                    if (isFinishing() || isDestroyed()) return;
+                                    String mensaje = "Donación enviada correctamente a " + confirmada.getFundacion() + ".";
+                                    if (pendientes > 0) mensaje += " Las fotos pendientes se sincronizarán automáticamente.";
+                                    if (noGuardadas > 0) mensaje += " No se pudieron preparar todas las fotografías.";
+                                    Toast.makeText(DonacionActivity.this, mensaje, Toast.LENGTH_LONG).show();
+                                    mostrarHistorial(confirmada);
+                                });
                     }
 
                     @Override
                     public void onFailure(Call<List<DonacionSupabase>> call, Throwable throwable) {
-                        DonacionesRepositorio.agregar(DonacionActivity.this, nuevaDonacionLocal);
-                        guardarPortadaYMostrarHistorial(nuevaDonacionLocal, fotoFrontal);
+                        guardarEnvioNoConfirmado(nuevaDonacionLocal, fotoFrontal);
                     }
                 });
+    }
+
+    private void guardarEnvioNoConfirmado(Donacion donacion, Uri fotoFrontal) {
+        DonacionesRepositorio.agregar(this, donacion);
+        Toast.makeText(this, R.string.seguimiento_envio_no_confirmado, Toast.LENGTH_LONG).show();
+        guardarPortadaYMostrarHistorial(donacion, fotoFrontal);
     }
 
     private void guardarPortadaYMostrarHistorial(Donacion donacion, Uri fotoFrontal) {

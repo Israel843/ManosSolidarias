@@ -6,6 +6,9 @@
     <string name="destino_editar_donacion">Editar la donación</string>
     <string name="destino_retiro">Retiro</string>
     <string name="destino_encuentro">Punto de encuentro</string>
+    <string name="destino_direccion_retiro">Dirección y referencia para el retiro</string>
+    <string name="destino_direccion_faltante">Indica dónde puede recoger la donación la fundación.</string>
+    <string name="destino_encuentro_aviso">La fundación indicará el lugar y la hora al aceptar.</string>
     <string name="destino_resumen">Tu donación</string>
     <string name="destino_detalle">%1$s %2$s · %3$s</string>
     <string name="destino_fundacion">Elige una fundación</string>

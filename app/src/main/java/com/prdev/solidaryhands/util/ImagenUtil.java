@@ -3,10 +3,14 @@ package com.prdev.solidaryhands.util;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.ImageDecoder;
 import android.graphics.Matrix;
 import android.media.ExifInterface;
 import android.net.Uri;
+import android.os.Build;
 
+import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 
 /**
@@ -17,6 +21,31 @@ public final class ImagenUtil {
     private ImagenUtil() {}
 
     public static Bitmap cargarBitmap(Context context, Uri uri, int maxLado) throws Exception {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                ImageDecoder.Source fuente = "file".equals(uri.getScheme())
+                        ? ImageDecoder.createSource(new File(uri.getPath()))
+                        : ImageDecoder.createSource(context.getContentResolver(), uri);
+                Bitmap bitmap = ImageDecoder.decodeBitmap(fuente, (decoder, info, origen) -> {
+                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                    int ancho = info.getSize().getWidth();
+                    int alto = info.getSize().getHeight();
+                    int lado = Math.max(ancho, alto);
+                    if (lado > maxLado) {
+                        float escala = (float) maxLado / lado;
+                        decoder.setTargetSize(Math.max(1, Math.round(ancho * escala)),
+                                Math.max(1, Math.round(alto * escala)));
+                    }
+                });
+                return convertirArgb(bitmap);
+            } catch (IOException | IllegalArgumentException error) {
+                // Algunos formatos o proveedores solo funcionan con BitmapFactory.
+            }
+        }
+        return cargarConBitmapFactory(context, uri, maxLado);
+    }
+
+    private static Bitmap cargarConBitmapFactory(Context context, Uri uri, int maxLado) throws IOException {
         // 1) Medir
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
@@ -32,12 +61,13 @@ public final class ImagenUtil {
         // 2) Decodificar
         BitmapFactory.Options opts = new BitmapFactory.Options();
         opts.inSampleSize = sample;
+        opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
         Bitmap bitmap;
         try (InputStream in = context.getContentResolver().openInputStream(uri)) {
             bitmap = BitmapFactory.decodeStream(in, null, opts);
         }
         if (bitmap == null) {
-            throw new IllegalStateException("No se pudo leer la imagen");
+            throw new IOException("No se pudo decodificar la imagen");
         }
 
         // 3) Orientación EXIF
@@ -55,12 +85,29 @@ public final class ImagenUtil {
         if (rotacion != 0) {
             Matrix m = new Matrix();
             m.postRotate(rotacion);
-            bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), m, true);
+            Bitmap orientado = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), m, true);
+            if (orientado != bitmap) bitmap.recycle();
+            bitmap = orientado;
         }
 
-        // 4) ARGB_8888 garantizado (el modelo lee los pixeles)
+        int ladoDecodificado = Math.max(bitmap.getWidth(), bitmap.getHeight());
+        if (ladoDecodificado > maxLado) {
+            float escala = (float) maxLado / ladoDecodificado;
+            Bitmap reducido = Bitmap.createScaledBitmap(bitmap,
+                    Math.max(1, Math.round(bitmap.getWidth() * escala)),
+                    Math.max(1, Math.round(bitmap.getHeight() * escala)), true);
+            if (reducido != bitmap) bitmap.recycle();
+            bitmap = reducido;
+        }
+        return convertirArgb(bitmap);
+    }
+
+    private static Bitmap convertirArgb(Bitmap bitmap) throws IOException {
         if (bitmap.getConfig() != Bitmap.Config.ARGB_8888) {
-            bitmap = bitmap.copy(Bitmap.Config.ARGB_8888, false);
+            Bitmap compatible = bitmap.copy(Bitmap.Config.ARGB_8888, false);
+            bitmap.recycle();
+            if (compatible == null) throw new IOException("No se pudo convertir la imagen");
+            return compatible;
         }
         return bitmap;
     }

@@ -3,19 +3,30 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background"
+    android:background="@color/home_ivory"
     android:orientation="vertical">
 
     <LinearLayout
         android:id="@+id/panelFundacionHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minHeight="92dp"
-        android:background="@drawable/bg_hero"
+        android:background="@drawable/bg_home_header"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="22dp"
-        android:paddingBottom="16dp">
+        android:paddingHorizontal="16dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="18dp">
+
+        <ImageView
+            android:id="@+id/imgPanelFundacion"
+            android:layout_width="54dp"
+            android:layout_height="54dp"
+            android:layout_marginEnd="12dp"
+            android:background="@drawable/bg_card"
+            android:clipToOutline="true"
+            android:importantForAccessibility="no"
+            android:padding="4dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_home_community" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -24,30 +35,33 @@
             android:orientation="vertical">
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Panel de fundación"
+                android:accessibilityHeading="true"
+                android:text="@string/panel_fundacion_titulo"
                 android:textColor="@color/white"
-                android:textSize="25sp"
+                android:textSize="22sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/txtNombrePanelFundacion"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
-                android:textColor="#DDF7F2"
-                android:textSize="14sp" />
+                android:textColor="@color/home_mint"
+                android:textSize="15sp" />
         </LinearLayout>
 
         <ImageButton
             android:id="@+id/btnPerfilPanelFundacion"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="@android:color/transparent"
-            android:contentDescription="Perfil"
-            android:padding="9dp"
-            android:src="@drawable/ic_perfil"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/panel_perfil"
+            android:padding="11dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_home_profile"
             app:tint="@color/white" />
     </LinearLayout>
 
@@ -56,89 +70,201 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:clipToPadding="false">
+        android:clipToPadding="false"
+        android:fillViewport="true">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingHorizontal="18dp"
-            android:paddingTop="20dp"
-            android:paddingBottom="24dp">
-
-            <TextView
-                android:id="@+id/txtResumenPanelFundacion"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_surface_soft"
-                android:padding="16dp"
-                android:textColor="@color/sh_primary_dark"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/btnNuevaNecesidad"
-                android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/bg_coral_button"
-                android:backgroundTint="@null"
-                android:text="+  Publicar una necesidad"
-                android:textAllCaps="false"
-                android:textColor="@color/white"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="26dp"
-                android:layout_marginBottom="12dp"
-                android:text="Mis necesidades"
-                android:textColor="@color/text_primary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
+            android:orientation="vertical">
 
             <LinearLayout
-                android:id="@+id/contenedorNecesidadesFundacion"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical" />
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingTop="16dp"
+                android:paddingBottom="16dp">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="26dp"
-                android:layout_marginBottom="4dp"
-                android:text="Solicitudes de donación"
-                android:textColor="@color/text_primary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:baselineAligned="false">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                android:text="Aquí aparecerán las donaciones dirigidas a tu fundación."
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp" />
+                    <LinearLayout
+                        style="@style/Widget.Solidaryhands.Panel.Contador"
+                        android:layout_marginEnd="5dp"
+                        android:backgroundTint="@color/home_mint">
 
-            <LinearLayout
-                android:id="@+id/contenedorSolicitudesFundacion"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
+                        <TextView
+                            android:id="@+id/txtTotalNecesidadesPanel"
+                            style="@style/Widget.Solidaryhands.Panel.Total"
+                            android:textColor="@color/home_petrol" />
 
-            <Button
-                android:id="@+id/btnCerrarSesionFundacion"
+                        <TextView
+                            android:id="@+id/txtEtiquetaNecesidadesPanel"
+                            style="@style/Widget.Solidaryhands.Panel.EtiquetaContador"
+                            android:text="@string/panel_necesidades_publicadas"
+                            android:textColor="@color/home_petrol" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        style="@style/Widget.Solidaryhands.Panel.Contador"
+                        android:layout_marginStart="5dp"
+                        android:backgroundTint="@color/home_peach">
+
+                        <TextView
+                            android:id="@+id/txtTotalSolicitudesPanel"
+                            style="@style/Widget.Solidaryhands.Panel.Total"
+                            android:textColor="@color/home_rust" />
+
+                        <TextView
+                            android:id="@+id/txtEtiquetaSolicitudesPanel"
+                            style="@style/Widget.Solidaryhands.Panel.EtiquetaContador"
+                            android:text="@string/panel_solicitudes_pendientes"
+                            android:textColor="@color/home_rust" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/txtResumenPanelFundacion"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:accessibilityLiveRegion="polite"
+                    android:textColor="@color/home_rust"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/btnMiFundacion"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card"
+                    android:clickable="true"
+                    android:contentDescription="@string/panel_ficha_accion"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:minHeight="60dp"
+                    android:padding="12dp">
+
+                    <ImageView
+                        android:layout_width="27dp"
+                        android:layout_height="27dp"
+                        android:layout_marginEnd="11dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_panel_ficha"
+                        app:tint="@color/home_petrol" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:importantForAccessibility="noHideDescendants"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/panel_ficha_publica"
+                            android:textColor="@color/text_primary"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/panel_ficha_subtitulo"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_panel_chevron"
+                        app:tint="@color/home_petrol" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Widget.Solidaryhands.Panel.Seccion"
+                    android:text="@string/panel_mis_necesidades" />
+
+                <Button
+                    android:id="@+id/btnNuevaNecesidad"
+                    style="@style/Widget.Solidaryhands.Panel.Accion.Principal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:text="@string/panel_publicar_necesidad" />
+
+                <LinearLayout
+                    android:id="@+id/contenedorNecesidadesFundacion"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <TextView
+                    style="@style/Widget.Solidaryhands.Panel.Seccion"
+                    android:text="@string/panel_solicitudes_titulo" />
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:scrollbars="none">
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/filtrosSolicitudesDonaciones"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:chipSpacingHorizontal="8dp"
+                        app:selectionRequired="true"
+                        app:singleLine="true"
+                        app:singleSelection="true">
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/solicitudesPorRevisar"
+                            style="@style/Widget.Solidaryhands.Necesidades.Filtro"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/seguimiento_por_revisar"
+                            android:checked="true" />
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/solicitudesPorRecibir"
+                            style="@style/Widget.Solidaryhands.Necesidades.Filtro"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/seguimiento_por_recibir" />
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/solicitudesFinalizadas"
+                            style="@style/Widget.Solidaryhands.Necesidades.Filtro"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/seguimiento_finalizadas" />
+                    </com.google.android.material.chip.ChipGroup>
+                </HorizontalScrollView>
+
+                <Button
+                    android:id="@+id/btnActualizarSolicitudes"
+                    style="@style/Widget.Solidaryhands.Panel.Accion"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:text="@string/seguimiento_actualizar_solicitudes" />
+
+                <LinearLayout
+                    android:id="@+id/contenedorSolicitudesFundacion"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </LinearLayout>
+
+            <View
                 android:layout_width="match_parent"
-                android:layout_height="52dp"
-                android:layout_marginTop="24dp"
-                android:background="@drawable/bg_button_outline"
-                android:backgroundTint="@null"
-                android:text="Cerrar sesión"
-                android:textAllCaps="false"
-                android:textColor="@color/sh_primary_dark"
-                android:textStyle="bold" />
+                android:layout_height="44dp"
+                android:background="@drawable/ondas_donacion"
+                android:importantForAccessibility="no" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

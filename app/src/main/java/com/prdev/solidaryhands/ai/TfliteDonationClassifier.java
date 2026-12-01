@@ -98,7 +98,11 @@ public class TfliteDonationClassifier {
         if (raw == null) return "";
         int slash = raw.indexOf('/');
         String base = slash > 0 ? raw.substring(0, slash) : raw;
-        return base.trim();
+        base = base.trim();
+        if ("Toilet Tissue".equalsIgnoreCase(base) || "Toilet Paper".equalsIgnoreCase(base)) {
+            return "Papel higiénico";
+        }
+        return base;
     }
 
     /** Mapea las 1000 etiquetas en español directamente a las 9 categorías del formulario. */
@@ -111,7 +115,7 @@ public class TfliteDonationClassifier {
         }
         if (contiene(s, "escoba", "trapeador", "jabón", "detergente", "champú", "toalla",
                 "basurero", "cepillo", "esponja", "papel higiénico", "balde", "cubeta",
-                "loción", "perfume", "desodorante")) {
+                "loción", "perfume", "desodorante", "toilet tissue", "toilet paper")) {
             return "Higiene y limpieza";
         }
         if (contiene(s, "peluche", "oso de", "juguete", "pelota", "globo", "guitarra", "piano",
@@ -132,7 +136,7 @@ public class TfliteDonationClassifier {
         }
         if (contiene(s, "licuadora", "microondas", "plancha", "refrigerador", "lavadora",
                 "lavavajillas", "tostadora", "aspiradora", "cocina", "estufa", "cafetera",
-                "máquina de coser", "olla", "sartén", "tetera", "taza", "plato", "batidora",
+                "máquina de coser", "olla", "sartén", "tetera", "batidora",
                 "horno", "ventilador", "secador")) {
             return "Electrodomésticos";
         }

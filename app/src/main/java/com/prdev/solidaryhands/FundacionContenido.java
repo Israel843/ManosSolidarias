@@ -1,5 +1,6 @@
 package com.prdev.solidaryhands;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -12,7 +13,7 @@ import java.util.regex.Pattern;
  */
 public final class FundacionContenido {
 
-    public static class Entrada {
+    public static class Entrada implements Serializable {
         public final String titulo;
         public final String categoria;
         public final String fecha;
@@ -38,32 +39,33 @@ public final class FundacionContenido {
         }
     }
 
-    public static class Contenido {
+    public static class Contenido implements Serializable {
         public final List<Entrada> novedades = new ArrayList<>();
         public final List<Entrada> trabajos = new ArrayList<>();
         public final List<Entrada> personas = new ArrayList<>();
-    }
 
-    private static Contenido cacheAlalay;
-    private static Contenido cachePallini;
-    private static Contenido cacheWorldVision;
+        public Contenido copiar() {
+            Contenido copia = new Contenido();
+            copia.novedades.addAll(novedades);
+            copia.trabajos.addAll(trabajos);
+            copia.personas.addAll(personas);
+            return copia;
+        }
+    }
 
     private FundacionContenido() {}
 
     /** Devuelve el contenido según el nombre de la fundación. */
-    public static Contenido obtener(String nombreFundacion, String programas) {
+    public static Contenido obtener(String nombreFundacion, String programas, boolean demo) {
         String n = nombreFundacion == null ? "" : nombreFundacion.toLowerCase();
         if (n.contains("alalay")) {
-            if (cacheAlalay == null) cacheAlalay = alalay();
-            return cacheAlalay;
-        } else if (n.contains("pallini")) {
-            if (cachePallini == null) cachePallini = pallini();
-            return cachePallini;
+            return alalay();
+        } else if (n.contains("pallini") || n.contains("palliri")) {
+            return pallini();
         } else if (n.contains("world vision")) {
-            if (cacheWorldVision == null) cacheWorldVision = worldVision();
-            return cacheWorldVision;
+            return worldVision();
         }
-        return generico(nombreFundacion, programas);
+        return demo ? generico(nombreFundacion, programas) : new Contenido();
     }
 
     // =========================================================================

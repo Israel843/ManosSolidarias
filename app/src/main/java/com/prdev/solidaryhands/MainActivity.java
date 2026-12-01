@@ -15,6 +15,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.prdev.solidaryhands.models.AuthRequest;
 import com.prdev.solidaryhands.models.AuthResponse;
+import com.prdev.solidaryhands.models.Fundacion;
 import com.prdev.solidaryhands.models.Perfil;
 import com.prdev.solidaryhands.models.RolUsuario;
 import com.prdev.solidaryhands.models.User;
@@ -43,16 +44,6 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         sessionManager = SessionManager.getInstance(this);
-
-        // Si ya hay una sesión activa, redirigir directo al Home (limpia la sesión demo si venía de pruebas locales)
-        if (sessionManager.isLoggedIn()) {
-            if ("demo_user".equals(sessionManager.getUserId())) {
-                sessionManager.clearSession();
-            } else {
-                irAHome();
-                return;
-            }
-        }
 
         setContentView(R.layout.activity_main);
         UiInsets.aplicar(this, R.id.loginContent, R.id.loginContent, true, false);
@@ -90,6 +81,14 @@ public class MainActivity extends AppCompatActivity {
             Intent intent = new Intent(MainActivity.this, RegistroActivity.class);
             startActivity(intent);
         });
+
+        if (sessionManager.isLoggedIn()) {
+            if ("demo_user".equals(sessionManager.getUserId())) {
+                sessionManager.clearSession();
+            } else {
+                irAHome();
+            }
+        }
     }
 
     private void iniciarSesionSupabase() {
@@ -148,8 +147,6 @@ public class MainActivity extends AppCompatActivity {
                             // Intentar extraer nombre de metadata
                             String nombreInicial = "Usuario";
                             String telefonoInicial = "";
-                            String rolInicial = RolUsuario.DONANTE;
-                            String nombreFundacionInicial = "";
                             if (user != null && user.getUserMetadata() != null) {
                                 Map<String, Object> meta = user.getUserMetadata();
                                 String nom = meta.get("nombre") != null ? String.valueOf(meta.get("nombre")) : "";
@@ -162,18 +159,10 @@ public class MainActivity extends AppCompatActivity {
                                 if (meta.get("telefono") != null) {
                                     telefonoInicial = String.valueOf(meta.get("telefono"));
                                 }
-                                if (meta.get("rol") != null) {
-                                    rolInicial = RolUsuario.normalizar(String.valueOf(meta.get("rol")));
-                                }
-                                if (meta.get("nombre_fundacion") != null) {
-                                    nombreFundacionInicial = String.valueOf(meta.get("nombre_fundacion"));
-                                }
                             }
 
                             // Guardar sesión (y el refresh token para renovarla cuando venza)
                             sessionManager.saveSession(token, userId, userEmail, nombreInicial, telefonoInicial);
-                            sessionManager.updateUserRole(rolInicial);
-                            sessionManager.updateFoundationName(nombreFundacionInicial);
                             sessionManager.saveRefreshToken(authResp.getRefreshToken());
 
                             // Consultar perfil completo de Supabase en segundo plano
@@ -235,10 +224,36 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void irAHome() {
-        Class<?> destino = sessionManager.isFoundation()
-                ? PanelFundacionActivity.class : HomeActivity.class;
-        Intent intent = new Intent(MainActivity.this, destino);
-        startActivity(intent);
+        String usuario = sessionManager.getUserId();
+        if (usuario == null || usuario.isEmpty() || "demo_user".equals(usuario)) {
+            abrirDestino(null);
+            return;
+        }
+        btnIniciarSesion.setEnabled(false);
+        txtRegistrarse.setEnabled(false);
+        SupabaseClient.getInstance(this).getDbService().getFundacionPorUsuario("eq." + usuario, "id,usuario_id,nombre")
+                .enqueue(new Callback<List<Fundacion>>() {
+                    @Override
+                    public void onResponse(Call<List<Fundacion>> call, Response<List<Fundacion>> respuesta) {
+                        List<Fundacion> lista = respuesta.body();
+                        Fundacion fundacion = respuesta.isSuccessful() && lista != null && lista.size() == 1
+                                ? lista.get(0) : null;
+                        abrirDestino(fundacion != null && fundacion.perteneceA(usuario) ? fundacion : null);
+                    }
+
+                    @Override
+                    public void onFailure(Call<List<Fundacion>> call, Throwable error) {
+                        abrirDestino(null);
+                    }
+                });
+    }
+
+    private void abrirDestino(Fundacion fundacion) {
+        if (isFinishing() || isDestroyed()) return;
+        sessionManager.updateUserRole(fundacion == null ? RolUsuario.DONANTE : RolUsuario.FUNDACION);
+        sessionManager.updateFoundationId(fundacion == null ? -1L : fundacion.getId());
+        sessionManager.updateFoundationName(fundacion == null ? null : fundacion.getNombre());
+        startActivity(new Intent(this, fundacion == null ? HomeActivity.class : PanelFundacionActivity.class));
         finish();
     }
 }

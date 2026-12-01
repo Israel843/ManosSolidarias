@@ -10,18 +10,23 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.IntentCompat;
 
+import com.google.android.material.chip.ChipGroup;
 import com.prdev.solidaryhands.models.Donacion;
 import com.prdev.solidaryhands.models.DonacionSupabase;
 import com.prdev.solidaryhands.models.EstadoDonacion;
 import com.prdev.solidaryhands.network.SessionManager;
 import com.prdev.solidaryhands.network.SupabaseClient;
 import com.prdev.solidaryhands.network.SupabaseConfig;
+import com.prdev.solidaryhands.util.FotosDonacionVista;
+import com.prdev.solidaryhands.util.FotosDonacionServicio;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -34,6 +39,10 @@ public class HistorialActivity extends AppCompatActivity {
     private LinearLayout contenedorDonaciones;
     private Donacion reciente;
     private Call<List<DonacionSupabase>> consulta;
+    private ChipGroup filtros;
+    private List<Donacion> datos = Collections.emptyList();
+    private boolean cargando;
+    private boolean errorCarga;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -45,9 +54,19 @@ public class HistorialActivity extends AppCompatActivity {
         TextView titulo = findViewById(R.id.historialTitulo);
         titulo.setText(R.string.historial_titulo);
         findViewById(R.id.btnVolverHistorial).setOnClickListener(v -> finish());
+        View actualizar = findViewById(R.id.btnActualizarHistorial);
+        actualizar.setVisibility(View.VISIBLE);
+        actualizar.setOnClickListener(v -> cargarDonaciones());
+        filtros = findViewById(R.id.filtrosHistorialDonaciones);
+        filtros.setOnCheckedStateChangeListener((grupo, seleccionados) -> aplicarFiltro());
 
         reciente = IntentCompat.getSerializableExtra(getIntent(), EXTRA_DONACION_RECIENTE, Donacion.class);
         if (reciente != null) mostrarConfirmacion();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
         cargarDonaciones();
     }
 
@@ -66,30 +85,37 @@ public class HistorialActivity extends AppCompatActivity {
     }
 
     private void cargarDonaciones() {
+        if (consulta != null) consulta.cancel();
         String userId = SessionManager.getInstance(this).getUserId();
         List<Donacion> locales = DonacionesRepositorio.obtenerTodas(this);
+        locales.removeIf(donacion -> !Objects.equals(userId, donacion.getUserId()));
 
         boolean consultarServidor = userId != null && !userId.isEmpty() && !"demo_user".equals(userId)
                 && !SupabaseConfig.SUPABASE_URL.contains("TU_PROYECTO");
         mostrarLista(locales, consultarServidor, false);
         if (!consultarServidor) return;
+        FotosDonacionServicio.programar(this);
 
         consulta = SupabaseClient.getInstance(this).getDbService()
-                .getDonacionesDonante("*,fundacion:fundaciones(nombre)", "eq." + userId, "fecha_registro.desc");
+                .getDonacionesDonante(DonacionSupabase.CAMPOS_CON_PORTADA, "eq." + userId, "fecha_registro.desc");
         consulta.enqueue(new Callback<List<DonacionSupabase>>() {
             @Override
             public void onResponse(Call<List<DonacionSupabase>> call, Response<List<DonacionSupabase>> response) {
-                if (isFinishing() || isDestroyed()) return;
+                if (call.isCanceled() || isFinishing() || isDestroyed()) return;
                 if (!response.isSuccessful() || response.body() == null) {
                     mostrarLista(locales, false, true);
                     return;
                 }
 
                 List<Donacion> lista = new ArrayList<>();
-                for (DonacionSupabase item : response.body()) lista.add(item.toDonacion());
-                for (Donacion local : locales) {
-                    if (!lista.stream().anyMatch(remota -> mismosDatos(remota, local))) lista.add(local);
+                List<Donacion> sinFrontal = new ArrayList<>();
+                for (DonacionSupabase item : response.body()) {
+                    Donacion donacion = item.toDonacion();
+                    lista.add(donacion);
+                    if (!item.tieneFotoFrontal()) sinFrontal.add(donacion);
                 }
+                FotosDonacionServicio.recuperarPortadas(HistorialActivity.this, sinFrontal);
+                lista.addAll(locales);
                 mostrarLista(lista, false, false);
             }
 
@@ -131,9 +157,23 @@ public class HistorialActivity extends AppCompatActivity {
     }
 
     private void mostrarLista(List<Donacion> datos, boolean cargando, boolean error) {
+        this.datos = datos;
+        this.cargando = cargando;
+        this.errorCarga = error;
+        aplicarFiltro();
+    }
+
+    private void aplicarFiltro() {
         List<Donacion> lista = new ArrayList<>(datos);
         lista.sort(Comparator.comparingLong((Donacion d) -> HistorialFormato.instante(d.getFecha())).reversed());
         priorizarReciente(lista);
+        int filtro = filtros.getCheckedChipId();
+        if (filtro == R.id.historialEnCurso) {
+            lista.removeIf(d -> !EstadoDonacion.pendiente(d.getEstado())
+                    && !EstadoDonacion.ACEPTADA.equals(d.getEstado()));
+        } else if (filtro == R.id.historialFinalizadas) {
+            lista.removeIf(d -> !EstadoDonacion.finalizada(d.getEstado()));
+        }
         contenedorDonaciones.removeAllViews();
 
         TextView contador = findViewById(R.id.txtTotalDonaciones);
@@ -143,8 +183,9 @@ public class HistorialActivity extends AppCompatActivity {
         contador.setVisibility(cargando ? View.GONE : View.VISIBLE);
         findViewById(R.id.historialCargando).setVisibility(cargando ? View.VISIBLE : View.GONE);
         TextView vacio = findViewById(R.id.contenedorVacio);
-        vacio.setVisibility(!cargando && lista.isEmpty() ? View.VISIBLE : View.GONE);
-        vacio.setText(error ? R.string.historial_error : R.string.historial_vacio);
+        vacio.setVisibility(!cargando && (lista.isEmpty() || errorCarga) ? View.VISIBLE : View.GONE);
+        vacio.setText(errorCarga ? R.string.historial_error
+                : filtro == R.id.historialTodas ? R.string.historial_vacio : R.string.seguimiento_sin_filtro);
 
         Map<String, List<Donacion>> porDia = new LinkedHashMap<>();
         for (Donacion donacion : lista) {
@@ -174,8 +215,14 @@ public class HistorialActivity extends AppCompatActivity {
     private void crearFila(LinearLayout filas, Donacion donacion) {
         View tarjeta = getLayoutInflater().inflate(R.layout.item_historial_donacion, filas, false);
         HistorialFormato.enlazarResumen(tarjeta, donacion);
+        FotosDonacionVista.mostrarPortada(tarjeta.findViewById(R.id.historialMiniatura),
+                tarjeta.findViewById(R.id.historialIcono), donacion, true);
         TextView fundacion = tarjeta.findViewById(R.id.historialFundacion);
-        fundacion.setText(HistorialFormato.texto(this, donacion.getFundacion()));
+        String nombre = HistorialFormato.texto(this, donacion.getFundacion());
+        boolean delServidor = donacion.getId() != null
+                && !EstadoDonacion.GUARDADA_LOCAL.equals(donacion.getEstado());
+        fundacion.setText(delServidor ? getString(R.string.historial_unir, nombre,
+                getString(R.string.seguimiento_referencia, donacion.getId())) : nombre);
         TextView fecha = tarjeta.findViewById(R.id.historialFecha);
         String hora = HistorialFormato.hora(donacion.getFecha());
         fecha.setText(hora);

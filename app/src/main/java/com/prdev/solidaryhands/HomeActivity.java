@@ -31,6 +31,7 @@ import com.prdev.solidaryhands.adapters.FundacionAdapter;
 import com.prdev.solidaryhands.models.Fundacion;
 import com.prdev.solidaryhands.network.SessionManager;
 import com.prdev.solidaryhands.network.SupabaseClient;
+import com.prdev.solidaryhands.util.FotosDonacionServicio;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -151,6 +152,7 @@ public class HomeActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        FotosDonacionServicio.programar(this);
         actualizarSaludo();
         actualizarDatosDrawer();
     }
@@ -229,7 +231,7 @@ public class HomeActivity extends AppCompatActivity {
                 Toast.makeText(this, "Calendario de actividades comunitarias", Toast.LENGTH_SHORT).show();
             } else if (id == R.id.nav_notificaciones) {
                 drawerLayout.closeDrawer(GravityCompat.START);
-                Toast.makeText(this, "No tienes notificaciones pendientes", Toast.LENGTH_SHORT).show();
+                startActivity(new Intent(this, NotificacionesDonacionActivity.class));
             } else if (id == R.id.nav_fundaciones) {
                 drawerLayout.closeDrawer(GravityCompat.START);
                 ScrollView scroll = findViewById(R.id.homeScroll);
@@ -278,22 +280,24 @@ public class HomeActivity extends AppCompatActivity {
                     public void onResponse(Call<List<Fundacion>> call, Response<List<Fundacion>> response) {
                         if (progresoFundaciones != null) progresoFundaciones.setVisibility(View.GONE);
 
-                        if (response.isSuccessful() && response.body() != null && !response.body().isEmpty()) {
-                            listaFundaciones.clear();
-                            listaFundaciones.addAll(response.body());
-                            fundacionAdapter.actualizarDatos(listaFundaciones);
-                            filtrarFundaciones();
-                        } else {
-                            // Si la base de datos aún no tiene registros o retorna vacío, cargamos datos por defecto
-                            cargarFundacionesLocalesPorDefecto();
+                        listaFundaciones.clear();
+                        if (response.isSuccessful() && response.body() != null) {
+                            for (Fundacion fundacion : response.body()) {
+                                if (fundacion.tieneFundador()) listaFundaciones.add(fundacion);
+                            }
                         }
+                        fundacionAdapter.actualizarDatos(listaFundaciones);
+                        txtSinFundaciones.setText(response.isSuccessful()
+                                ? "No se encontraron fundaciones."
+                                : "No pudimos cargar las fundaciones.");
+                        filtrarFundaciones();
                     }
 
                     @Override
                     public void onFailure(Call<List<Fundacion>> call, Throwable t) {
                         if (progresoFundaciones != null) progresoFundaciones.setVisibility(View.GONE);
-                        // Modo de contingencia sin conexión: mostramos las fundaciones base
-                        cargarFundacionesLocalesPorDefecto();
+                        txtSinFundaciones.setText("Sin conexión. No pudimos cargar las fundaciones.");
+                        filtrarFundaciones();
                     }
                 });
     }

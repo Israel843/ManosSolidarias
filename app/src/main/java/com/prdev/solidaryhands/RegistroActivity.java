@@ -280,12 +280,10 @@ public class RegistroActivity extends AppCompatActivity {
                             SessionManager session = SessionManager.getInstance(RegistroActivity.this);
                             session.saveSession(token, userId, correo, nombreCompleto, telefono);
                             session.saveRefreshToken(auth.getRefreshToken());
-                            session.updateUserRole(rolSeleccionado);
-                            session.updateFoundationName(nombreFundacion);
                             asegurarPerfilEnBaseDeDatos(userId, correo, nombre, paterno, materno, telefono);
                             Toast.makeText(RegistroActivity.this,
                                     "¡Cuenta creada correctamente!", Toast.LENGTH_SHORT).show();
-                            abrirInicioSegunRol(rolSeleccionado);
+                            abrirInicio(MainActivity.class);
                         } else {
                             Toast.makeText(RegistroActivity.this,
                                     "Cuenta creada. Revisa tu correo antes de iniciar sesión.",
@@ -319,6 +317,10 @@ public class RegistroActivity extends AppCompatActivity {
     private void abrirInicioSegunRol(String rol) {
         Class<?> destino = RolUsuario.FUNDACION.equals(rol)
                 ? PanelFundacionActivity.class : HomeActivity.class;
+        abrirInicio(destino);
+    }
+
+    private void abrirInicio(Class<?> destino) {
         Intent intent = new Intent(this, destino);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
