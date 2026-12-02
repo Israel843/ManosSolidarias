@@ -1,6 +1,7 @@
 package com.prdev.solidaryhands;
 
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.os.Bundle;
@@ -37,7 +38,13 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 @SuppressWarnings({"unchecked", "deprecation"})
-public class DonacionActivity extends Activity {
+public class DonacionActivity extends ComponentActivity {
+    private final OnBackPressedCallback volverAlFormulario = new OnBackPressedCallback(false) {
+        @Override
+        public void handleOnBackPressed() {
+            if (!enviando) mostrarPaso(false);
+        }
+    };
 
     private EditText edtTipoObjeto;
     private EditText edtDescripcion;
@@ -88,7 +95,8 @@ public class DonacionActivity extends Activity {
         setContentView(R.layout.activity_donacion);
         UiInsets.aplicar(this, R.id.donacionHeader, R.id.donacionFooter, true, true);
 
-        findViewById(R.id.btnVolver).setOnClickListener(v -> onBackPressed());
+        getOnBackPressedDispatcher().addCallback(this, volverAlFormulario);
+        findViewById(R.id.btnVolver).setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
 
         categoria = getIntent().getStringExtra("categoriaSugerida");
         fundacion = getIntent().getStringExtra("fundacionSugerida");
@@ -144,14 +152,8 @@ public class DonacionActivity extends Activity {
         detalle.setText(texto);
     }
 
-    @Override
-    public void onBackPressed() {
-        if (enviando) return;
-        if (enDestino) mostrarPaso(false);
-        else super.onBackPressed();
-    }
-
     private void mostrarPaso(boolean destino) {
+        volverAlFormulario.setEnabled(destino || enviando);
         enDestino = destino;
         findViewById(R.id.seccionFotos).setVisibility(destino ? View.GONE : View.VISIBLE);
         findViewById(R.id.seccionObjeto).setVisibility(destino ? View.GONE : View.VISIBLE);
@@ -823,6 +825,7 @@ public class DonacionActivity extends Activity {
         enviar.setEnabled(false);
         analizar.setEnabled(false);
         enviando = true;
+        volverAlFormulario.setEnabled(true);
         enviarDestino.setText(R.string.destino_enviando);
         actualizarEnvio();
 

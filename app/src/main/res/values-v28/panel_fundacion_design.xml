@@ -1,0 +1,5 @@
+<resources>
+    <style name="Widget.Solidaryhands.Panel.Seccion" parent="PanelSeccionBase">
+        <item name="android:accessibilityHeading">true</item>
+    </style>
+</resources>
