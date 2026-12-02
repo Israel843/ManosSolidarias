@@ -36,6 +36,10 @@ android {
     androidResources {
         noCompress += "tflite"
     }
+
+    providers.gradleProperty("fotosBenchmark").orNull?.let { carpeta ->
+        sourceSets.getByName("androidTest").assets.directories.add(rootProject.file(carpeta).absolutePath)
+    }
 }
 
 dependencies {

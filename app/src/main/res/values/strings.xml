@@ -10,4 +10,7 @@
     <string name="login_button">Iniciar sesión</string>
     <string name="no_account">¿No tienes una cuenta?</string>
     <string name="register">Regístrate aquí</string>
+    <string name="encender_linterna">Encender linterna</string>
+    <string name="apagar_linterna">Apagar linterna</string>
+    <string name="error_linterna">No se pudo cambiar la linterna. Intenta de nuevo.</string>
 </resources>

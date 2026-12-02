@@ -13,6 +13,8 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.camera.core.Camera;
+import androidx.camera.core.TorchState;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.ImageCapture;
 import androidx.camera.core.ImageCaptureException;
@@ -91,7 +93,8 @@ public class ScannerActivity extends AppCompatActivity {
                         .build();
 
                 proveedor.unbindAll();
-                proveedor.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, imageCapture);
+                Camera camara = proveedor.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, imageCapture);
+                configurarLinterna(camara);
                 btnCapturar.setEnabled(true);
             } catch (ExecutionException | InterruptedException e) {
                 Toast.makeText(this, "No se pudo iniciar la cámara.", Toast.LENGTH_LONG).show();
@@ -101,6 +104,33 @@ public class ScannerActivity extends AppCompatActivity {
                 finish();
             }
         }, ContextCompat.getMainExecutor(this));
+    }
+
+    private void configurarLinterna(Camera camara) {
+        if (!camara.getCameraInfo().hasFlashUnit()) return;
+
+        Button boton = findViewById(R.id.btnLinterna);
+        boton.setVisibility(View.VISIBLE);
+        camara.getCameraInfo().getTorchState().observe(this, estado ->
+                boton.setText(Integer.valueOf(TorchState.ON).equals(estado)
+                        ? R.string.apagar_linterna : R.string.encender_linterna));
+        boton.setOnClickListener(v -> {
+            boolean encender = !Integer.valueOf(TorchState.ON).equals(camara.getCameraInfo().getTorchState().getValue());
+            boton.setEnabled(false);
+            ListenableFuture<Void> cambio = camara.getCameraControl().enableTorch(encender);
+            cambio.addListener(() -> {
+                boton.setEnabled(true);
+                try {
+                    cambio.get();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException | java.util.concurrent.CancellationException e) {
+                    if (!isFinishing() && getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+                        Toast.makeText(this, R.string.error_linterna, Toast.LENGTH_SHORT).show();
+                    }
+                }
+            }, ContextCompat.getMainExecutor(this));
+        });
     }
 
     private void tomarFoto() {
